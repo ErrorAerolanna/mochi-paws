@@ -1,0 +1,3 @@
+Mochi Paws • Original SVG icons, title composition, box and procedural Web Audio UI effects are in art.js and main.js. Blender GLBs and fallback renders were created for this project. Room background generated for Mochi Paws. Mali Bold (Thai and Latin, via Fontsource, OFL) and Three.js (MIT) licenses in client/LICENSE.txt. No third-party game artwork or music.
+V0.2 adds seven original generated backgrounds based on the original room, locally packaged WebP files, custom landscape icon and CSS particle effects.
+0.6 adds procedural breed variants, rigid joint animation, generated dog and cat vocal samples and synthesized interaction effects.
