@@ -7,6 +7,7 @@ import {encode} from './club.js'
 const db=new DatabaseSync(':memory:')
 db.exec(readFileSync('drizzle/0000_club.sql','utf8').replaceAll('--> statement-breakpoint',''))
 db.exec(readFileSync('drizzle/0001_town.sql','utf8').replaceAll('--> statement-breakpoint',''))
+db.exec(readFileSync('drizzle/0002_motion.sql','utf8'))
 const shim={prepare(sql){const q=db.prepare(sql);return {bind(...v){return {first:()=>q.get(...v),all:()=>({results:q.all(...v)}),run:()=>({meta:q.run(...v)})}}}}}
 async function send(uid,op,data={}){
  const r=await api(new Request('https://game/api/club',{method:'POST',headers:{Origin:'https://game','Content-Type':'application/json'},body:JSON.stringify({op,...data})}),shim,uid)
@@ -22,6 +23,10 @@ assert.equal((await send('b','invite',a)).friends[0].card,card)
 assert.equal((await send('a','town',{card})).visitors.length,0)
 assert.equal((await send('c','town',{card})).visitors.length,0)
 assert.deepEqual((await send('b','town',{card})).visitors,[{code:a.code,pet:card}])
+await send('a','town',{card,pose:[1.25,-3,2]})
+assert.deepEqual((await send('b','town',{card})).visitors[0].pose,[1.25,-3,2])
+assert.ok((await send('a','town',{card,pose:[0,99,2]})).error)
+assert.ok((await send('a','town',{card,pose:[0,0,6]})).error)
 await send('a','leaveTown')
 assert.equal((await send('b','town',{card})).visitors.length,0)
 db.exec('UPDATE town SET seen=0')

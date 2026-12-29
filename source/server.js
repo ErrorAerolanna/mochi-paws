@@ -1,3 +1,4 @@
+import {validPose} from './explore.js'
 import {decode,encode} from './club.js'
 const json=(obj,status=200)=>Response.json(obj,{status,headers:{'Cache-Control':'private, no-store'}})
 export async function api(r,db,uid){
@@ -20,11 +21,13 @@ export async function api(r,db,uid){
  if(op==='status')return json(me)
  if(op==='town'){
  let pet
+ if(v.pose!==undefined&&!validPose(v.pose))return bad()
  try{pet=decode(v.card);if(pet.length!==5)return bad()}catch{return bad()}
  const now=Date.now()
  await q("DELETE FROM town WHERE seen<=?",now-65000).run()
- await q('INSERT OR REPLACE INTO town(uid,pet,seen) VALUES(?,?,?)',uid,encode(pet),now).run()
- const visitors=await all('SELECT code,pet FROM requests a JOIN requests b ON b.src=a.dst AND b.dst=a.src JOIN town t ON t.uid=a.dst JOIN players p ON p.uid=t.uid WHERE a.src=? AND t.seen>? ORDER BY code LIMIT 48',uid,now-65000)
+ await q('INSERT OR REPLACE INTO town(uid,pet,seen,pose) VALUES(?,?,?,?)',uid,encode(pet),now,v.pose?JSON.stringify(v.pose):null).run()
+ const visitors=await all('SELECT code,pet,pose FROM requests a JOIN requests b ON b.src=a.dst AND b.dst=a.src JOIN town t ON t.uid=a.dst JOIN players p ON p.uid=t.uid WHERE a.src=? AND t.seen>? ORDER BY code LIMIT 48',uid,now-65000)
+ for(const f of visitors){if(f.pose)f.pose=JSON.parse(f.pose);else delete f.pose}
  return json({code:me.code,visitors})
  }
  if(op==='leaveTown'||op==='hide'){

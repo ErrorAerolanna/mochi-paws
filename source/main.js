@@ -5,7 +5,7 @@ let focus=0,adultPreview=false,filter=0,category=0,tryOn=null
 const groups=['ศีรษะ','ลำตัว','ตกแต่ง'],slots=[['ผม','หมวก'],['คอ','ชุด','หลัง'],['เบาะ','ออรา']]
 import {refresh,visit,sceneImage,chooser} from './palette.js'
 import {gift,icon,logo} from './art.js'
-import {display,turn,act,follow,enterRoom,pickRoom,orbit,roam} from './scene.js'
+import {display,turn,act,follow,enterRoom,pickRoom,orbit,roam,position,steer,walkTo,syncPets} from './scene.js'
 import {breeds,thai,day,level,pool,draw,daily} from './rules.mjs'
 const $=s=>document.querySelector(s),ui=$('#ui'),key='mochi.v1',main=$('main'),names=['โมจิ','ถุงเงิน','เต้าหู้','มะลิ','พุดดิ้ง','ดังโงะ','ข้าวปั้น'],traits=['ขี้อ้อน','ซุกซน','ขี้เซา','ช่างสงสัย','ขี้เล่น'],pick=a=>a[Math.floor(Math.random()*a.length)]
 const safe=x=>String(x).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
@@ -409,6 +409,71 @@ function studioAction(a){
 }
 import {venues,rugs,mapOf,validTown,purchase} from './town.js'
 let placeId=-1,live=false,locals=[],session=0,busy=false,weather=''
+import {landmarks,stops,near,greetings} from './explore.js'
+let emoji=0,emojiUntil=0,keys=new Set(),zone=-1
+const inWorld=()=>page==='city'&&placeId<0
+function chatLine(){
+ return (now()<emojiUntil?greetings[emoji]+' ':'')+(live?(locals.length?locals.slice(0,2).map(f=>f.name+(greetings[f.pose?.[2]]||'')).join(' · '):'รอเพื่อนอยู่ในเมือง'):'ลากจอย · แตะทางเดิน · ใช้ปุ่มลูกศร')
+}
+function trip(){
+ if(s.town.trip?.date!==day())s.town.trip={date:day(),mask:0}
+ return s.town.trip
+}
+function sights(){
+ if(!inWorld()||document.hidden)return
+ const [x,z]=position(),id=near(x,z)
+ const text=$('#tourInfo')
+ if(text)text.textContent=(id===3?'ถ้ำคริสตัลลับ':stops[id]||'Mochi Town')+' · '+chatLine()
+ if(id===zone)return
+ zone=id
+ if(id<0)return
+ const q=trip(),bit=1<<id
+ if(q.mask&bit)return
+ const prev=q.mask
+ q.mask|=bit
+ const prize=id===3?10:(q.mask&7)===7?30:0
+ s.coins+=prize
+ if(!save()){s.coins-=prize;q.mask=prev;return note('บันทึกไม่ได้ ลองใหม่อีกครั้ง')}
+ note((id===3?'พบถ้ำคริสตัลลับ':stops[id])+(prize?' · +'+prize+' เหรียญ':' · เก็บตราแล้ว'));burst()
+}
+setInterval(sights,350)
+function bindPad(){
+ keys.clear()
+ if(page!=='city')return
+ steer(0,0)
+ const pad=$('#townPad')
+ if(!pad||!inWorld())return
+ function drag(e){
+ const r=pad.getBoundingClientRect(),a=e.clientX-r.left-r.width/2,b=e.clientY-r.top-r.height/2
+ const d=Math.max(24,Math.hypot(a,b))
+ pad.firstElementChild.style.transform='translate('+24*a/d+'px,'+24*b/d+'px)'
+ steer(a/d,b/d)
+ }
+ pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);drag(e)}
+ pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))drag(e)}
+ pad.onpointercancel=pad.onlostpointercapture=()=>{steer(0,0);pad.firstElementChild.style.transform=''}
+}
+const arrows={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1],w:[0,-1],a:[-1,0],s:[0,1],d:[1,0]}
+function control(e){
+ if(!inWorld()||!Object.hasOwn(arrows,e.key))return
+ e.preventDefault()
+ if(e.type==='keydown')keys.add(e.key);else keys.delete(e.key)
+ let x=0,z=0
+ for(const key of keys){x+=arrows[key][0];z+=arrows[key][1]}
+ steer(x,z)
+}
+addEventListener('keydown',control);addEventListener('keyup',control)
+addEventListener('blur',()=>{keys.clear();if(inWorld())steer(0,0)})
+function postcard(){
+ const v=$('#stage'),c=document.createElement('canvas')
+ c.width=v.width;c.height=v.height
+ const g=c.getContext('2d')
+ g.fillStyle=main.classList.contains('night')?'#272349':'#afe1ff';g.fillRect(0,0,c.width,c.height)
+ g.drawImage(v,0,0);g.fillStyle='#472943';g.fillRect(0,c.height*.89,c.width,c.height*.11)
+ g.fillStyle='#fff4d0';g.textAlign='center';g.font='bold '+Math.round(Math.min(c.width*.05,c.height*.055))+'px m'
+ g.fillText(p.name+' · '+(stops[near(...position())]||(near(...position())===3?'ถ้ำคริสตัลลับ':'Mochi Town')),c.width/2,c.height*.96,c.width*.92)
+ download(c.toDataURL(),'MochiTown.png')
+}
 function leaveCity(){
  if(!live)return
  live=false;session++;locals=[]
@@ -419,13 +484,14 @@ async function meet(){
  const token=session
  busy=true
  try{
- const d=await requestSave('town',{card:myCard()})
+ const d=await requestSave('town',{card:myCard(),pose:[...position(),now()<emojiUntil?emoji:0]})
  if(token!==session)return
- locals=d.visitors.map(({code,pet})=>{
+ locals=d.visitors.map(({code,pet,pose})=>{
  const [name,b,adult,,t]=decode(pet)
- return {name,id:code,key:breeds[b]+(adult?'-Adult':'-Baby'),trait:traits[t],items:[],g:null}
+ return {name,pose,id:code,key:breeds[b]+(adult?'-Adult':'-Baby'),trait:traits[t],items:[],g:null}
  })
- render()
+ syncPets(locals.slice(0,2))
+ if(placeId===4&&$('#listFriends')?.textContent!==locals.map(f=>f.id).join(','))render()
  }catch(e){
  if(token!==session)return
  leaveCity();render()
@@ -436,8 +502,8 @@ async function meet(){
 setInterval(()=>{
  if(page!=='city'||document.hidden)return
  if(live)meet()
- else if(weather!==JSON.stringify(mapOf(now())))render()
-},25000)
+ if(weather!==JSON.stringify(mapOf(now())))render()
+},2000)
 import {jobs,shifts,titles as jobTitles,levels,grade,record,validWork,end,pay,begin,collect} from './jobs.js'
 let worker=0,career=-1
 const readyCount=()=>s.pets.filter(a=>a.work?.active&&end(a.work.active)<=now()).length
@@ -503,8 +569,7 @@ function townView(h){
  weather=JSON.stringify(h)
  const top=bar(btn('back','กลับ')+'<b class="houseTitle">Mochi Town</b>'+btn('ctLive',live?'ซ่อนตัว':'พบเพื่อน','heart',live?'on':''))
  const status='<div class="roomHint"><span>'+(h.night?'กลางคืน':'กลางวัน')+' · '+(h.rain?'ฝนโปรย':'ฟ้าใส')+' · '+s.coins+' เหรียญ</span></div>'
- const heads=live?(locals.length?locals.slice(0,2).map(f=>safe(f.name)).join(' · ')+' อยู่ที่ลาน'+(locals.length>2?' และอีก '+(locals.length-2)+' ตัว':''):'รอเพื่อนที่เปิดโหมดพบเพื่อน'):'แตะสถานที่หรือเลือกจากเมนู'
- const map=bottom(stack('<div class="houseTitle">'+heads+'</div>',row(...[0,1,2].map(i=>btn('ctGo'+i,venues[i]))),row(btn('ctGo3','สนามเล่น'),btn('ctGo4','ย่านบ้าน'),btn('jobs',jobLabel(),'','on'))))
+ const map='<div id="explorer"><div id="tourInfo">'+safe(chatLine())+'</div><div class="townTools"><div id="townPad" aria-label="จอยเดิน"><i></i></div>'+stack(row(btn('ctGo5','ภารกิจ'),btn('ctGo6','แผนที่','','on')),row(btn('ctGo7','ทักทาย'),btn('ctSnap','ถ่ายรูป')))+'</div></div>'
  if(placeId<0)return top+status+map
  const tip=()=>'<small>มี '+s.coins+' เหรียญ</small>'
  let body
@@ -512,17 +577,31 @@ function townView(h){
  if(placeId===1)body=stack(tip(),btn('dress','ร้านเสื้อผ้า','hat'),'<b>ร้านเฟอร์นิเจอร์ · พรมบ้าน 3D</b>',...rugs.map((v,i)=>btn('ctRug'+i,v+' · '+(s.town.rug===i?'ใช้อยู่':s.town.rugs.includes(i)?'ปูพรม':'ซื้อ 65 เหรียญ'),'',s.town.rug===i?'on':'')),btn('studio','ดูบ้าน','home'))
  if(placeId===2)body=stack(tip(),'อาหารโปรดของ '+safe(p.name)+' · '+menu[dna(p).food],btn('ctEat','อิ่ม +25 · พลัง +15 · 10 เหรียญ','food'))
  if(placeId===3)body=stack(btn('mini0','รับโมจิ · 30 วิ','basket'),btn('mini1','จับคู่เพื่อน · 45 วิ','play'))
- if(placeId===4)body=stack(btn('studio','กลับบ้าน 3D','home'),btn('ctNet','เยี่ยมบ้านเพื่อนที่แชร์ไว้','heart'),'<small>การพบเพื่อนแสดงน้องที่ลานพร้อมกันสูงสุด 2 ตัว · อัปเดตทุก 25 วินาที</small>',...locals.map(f=>row(safe(f.name),btn('ctHeart'+f.id,'ส่งใจ','heart'))))
- return panel(venues[placeId],stack(body,btn('ctMap','กลับลานกลางเมือง')))
+ if(placeId===4)body=stack('<span hidden id="listFriends">'+locals.map(f=>f.id).join(',')+'</span>',btn('studio','กลับบ้าน 3D','home'),btn('ctNet','เยี่ยมบ้านเพื่อนที่แชร์ไว้','heart'),'<small>การพบเพื่อนแสดงน้องที่ลานพร้อมกันสูงสุด 2 ตัว · อัปเดตทุก 2 วินาที</small>',...locals.map(f=>row(safe(f.name),btn('ctHeart'+f.id,'ส่งใจ','heart'))))
+ if(placeId===5){
+ const q=trip()
+ body=stack('<div class="nestCard">มะลิ · ไกด์กระต่าย<br>ไปครบ 3 จุด รับ 30 เหรียญวันละครั้ง<br>ลองหาคริสตัลทางตะวันตกเฉียงเหนือด้วยนะ</div>',...stops.map((v,i)=>btn('ctRoute'+i,(q.mask&(1<<i)?'✓ ':'ไป ')+v+' · '+['ตะวันตก','ตะวันออก','ใต้'][i])),btn('ctHome','กลับลานกลางเมือง'))
+ }
+ if(placeId===6)body=stack(...venues.map((v,i)=>btn('ctGo'+i,v)),btn('jobs',jobLabel(),'coin','on'),btn('ctHome','กลับลานกลางเมือง'))
+ if(placeId===7)body=stack(live?'เพื่อนในเมืองจะเห็นอีโมจิของคุณ':'เปิดพบเพื่อนเพื่อส่งอีโมจิให้เพื่อนในเมือง',row(...greetings.slice(1).map((v,i)=>btn('ctSay'+i,v))),live?'':btn('ctLive','พบเพื่อน'))
+ return panel([...venues,'สำรวจเมือง','แผนที่เมือง','ทักทาย'][placeId],stack(body,btn('ctMap','กลับลานกลางเมือง')))
 }
 function cityAction(a){
- if(a==='city'){placeId=-1;s.town??={rugs:[0],rug:0,walk:0};return open('city')}
+ if(a==='city'){zone=-1;placeId=-1;s.town??={rugs:[0],rug:0,walk:0};return open('city')}
+ if(a==='ctSnap')return postcard()
+ if(a.startsWith('ctRoute')||a==='ctHome'){
+ const point=a==='ctHome'?[0,0]:landmarks[+a.slice(7)]
+ placeId=-1;render();walkTo(...point);return
+ }
+ if(a.startsWith('ctSay')){
+ emoji=1+(+a.slice(5));emojiUntil=now()+6500;placeId=-1;render();if(live)meet();return
+ }
  if(a==='ctMap'||a==='back'){placeId=-1;return render()}
  if(a==='ctLive'){
  if(live){leaveCity();return render()}
  if(busy)return note('รอสักครู่')
- if(!confirm('แสดงชื่อสัตว์ สายพันธุ์ วัย เพศ และนิสัยให้เพื่อนที่ตอบรับกันแล้วในลานเมือง จนออกจากเมืองหรือขาดการเชื่อมต่อ 65 วินาที?'))return
- live=true;session++;render();return meet()
+ if(!confirm('แชร์ตำแหน่งในเกม อีโมจิ ชื่อสัตว์ สายพันธุ์ วัย เพศ และนิสัยให้เพื่อนที่ตอบรับกันแล้วในลานเมือง จนออกจากเมืองหรือขาดการเชื่อมต่อ 65 วินาที?'))return
+ placeId=-1;live=true;session++;render();return meet()
  }
  if(a==='ctNet'){open('book');return net('netInfo')}
  if(a.startsWith('ctHeart')&&locals.some(f=>f.id===a.slice(7)))return requestSave('heart',{code:a.slice(7)}).then(d=>note(d.result)).catch(()=>note('ส่งไม่ได้'))
@@ -549,7 +628,7 @@ function roomUp(e){
  const drag=roomDrag;roomDrag=null
  if(!drag)return
  const u=pickRoom(e)
- if(page==='city'){if(u.index!=null)return cityAction('ctGo'+u.index);if(!roam(u.tile))note('ลองแตะทางเดิน');return}
+ if(page==='city'){if(u.index!=null)return cityAction('ctGo'+u.index);if(!Number.isFinite(u.x)||!walkTo(u.x,u.z))note('ลองแตะทางเดิน');return}
  if(page!=='arrange'){
  const h=guestRoom?decode(guestRoom.card)[6]:s.house||initial()
  if(!roam(u.index==null?u.tile:cell(h.slots[u.index])))note('เดินไปไม่ถึง ลองแตะช่องอื่น')
@@ -628,7 +707,7 @@ function render(){
  if(page==='mobile')html=mobilePanel()
  if(page==='opts')html+=panel('ตั้งค่า',stack(btn('mobile','เว็บและอุปกรณ์','paw'),btn('vault',newRelease?'อัปเดต '+newRelease:'เซฟและการอัปเดต · '+release,'book','on'),btn('sound',s.mute?'เปิดเสียง':'ปิดเสียง',s.mute?'mute':'sound'),sliders(),p?btn('listen','ลองเสียงน้อง','paw'):'',btn('quiet',s.quiet?'เปิดการเคลื่อนไหว':'ลดการเคลื่อนไหว'),btn('export','สำรองเซฟ'),btn('import','นำเข้าเซฟ')+'<input hidden type="file" accept=".json" id="file">','<small>'+(temp?'กำลังเล่นแบบชั่วคราว':link?'เปิดซิงก์อัตโนมัติ':'เซฟในเครื่อง')+'<br>สำรองข้อมูลก่อนเปลี่ยนเครื่องหรือล้างข้อมูล</small>'))
  if(edit&&$('#catalogue'))scrollX=$('#catalogue').scrollLeft||0
- ui.innerHTML=localImages(html);shiftClock()
+ ui.innerHTML=localImages(html);shiftClock();bindPad()
  if(edit&&$('#catalogue'))$('#catalogue').scrollLeft=scrollX
  refresh(guestRoom&&preview?{...s,room:guestRoom.room}:s,home&&!['choose','boxes','mail'].includes(page))
 }

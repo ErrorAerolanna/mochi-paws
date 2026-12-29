@@ -4,13 +4,13 @@ import vm from 'node:vm'
 import assert from 'node:assert/strict'
 import {newer,plan} from './vault.js'
 let src=readFileSync('main.js','utf8').replace(/^import .*from '.\/(palette|sound|scene).js'/gm,'')
-src+='\nObject.assign(globalThis,{get:()=>s,save,click,syncNow,listBackups,unpack,mode:()=>[blocked,temp,link,statusText]})'
+src+='\nObject.assign(globalThis,{get:()=>s,save,click,sights,syncNow,listBackups,unpack,mode:()=>[blocked,temp,link,statusText]})'
 const js=(await build({stdin:{contents:src,resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'iife'})).outputFiles[0].text
 let remote={version:0,code:'a'},payload
 function boot(raw,mobile={}){
  const storage=new Map(raw==null?[]:[['mochi.v1',raw]])
  const noop=()=>{},el={value:'',style:{},append:noop,prepend:noop,dataset:{},classList:{toggle:noop}}
- const env={performance,structuredClone,crypto,TextEncoder,TextDecoder,btoa,atob,AbortSignal,console,window:{MOCHI:{},...mobile},setInterval:noop,setTimeout:noop,clearTimeout:noop,addEventListener:noop,confirm:()=>true,document:{createElement:()=>el,querySelector:k=>k==='#shiftProgress'?{}:el},matchMedia:()=>({matches:false}),location:{hostname:'mochi-paws-27-k7m9.pluckytern2048.chatgpt.site'},display:noop,roam:noop,enterRoom:noop,refresh:noop,turn:noop,hush:noop,visit:noop,effect:noop,voice:noop,storage,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},fetch:async(u,opt)=>{
+ const env={performance,structuredClone,crypto,TextEncoder,TextDecoder,btoa,atob,AbortSignal,console,window:{MOCHI:{},...mobile},setInterval:noop,setTimeout:noop,clearTimeout:noop,addEventListener:noop,confirm:()=>true,document:{createElement:()=>el,querySelector:k=>k==='#shiftProgress'?{}:el},matchMedia:()=>({matches:false}),location:{hostname:'mochi-paws-27-k7m9.pluckytern2048.chatgpt.site'},display:noop,steer:noop,walkTo:noop,syncPets:noop,position:()=>[0,0],roam:noop,enterRoom:noop,refresh:noop,turn:noop,hush:noop,visit:noop,effect:noop,voice:noop,storage,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},fetch:async(u,opt)=>{
  const {op,save,version}=JSON.parse(opt.body)
  if(op==='backup'){assert.equal(version,remote.version);payload=save;remote.version++}
  return {ok:true,json:async()=>({...remote,save:payload})}
@@ -44,7 +44,7 @@ await a.syncNow('auto');await b.syncNow('auto')
 assert.equal(payload.coins,210);assert.equal(b.get().coins,220)
 assert.equal(plan(b.mode()[2],b.get(),remote),'conflict')
 assert.equal(plan(b.mode()[2],b.get(),{...remote,code:'other'}),'account')
-assert.ok(newer('0.16.0')&&!newer('0.9.1'))
+assert.ok(newer('0.17.0')&&!newer('0.9.1'))
 console.log('Legacy migration, 5 snapshots, recovery, stable IDs, two-device sync, conflict and account guard OK')
 const fresh=boot()
 fresh.click('choose');fresh.click('boxes');fresh.click('roll')
@@ -172,3 +172,12 @@ assert.match(reason(born,dad,junior),/สายเลือด/)
 junior.origin.ids[0]=junior.petId
 assert.equal(validLine(born),false)
 console.log('Breeding, legacy save, rare DNA, family checks, offline timer and single adoption OK')
+const explorer=boot(raw)
+explorer.click('city')
+for(const xy of [[-5,0],[0,5],[5,0],[-5,0],[-5,-5],[5,0],[-5,-5]]){
+ explorer.position=()=>xy
+ explorer.sights()
+}
+assert.equal(explorer.get().coins,123+40)
+assert.equal(boot(explorer.storage.get('mochi.v1')).get().town.trip.mask,15)
+console.log('Daily stamps and secret reward only once OK')

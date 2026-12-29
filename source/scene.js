@@ -33,7 +33,7 @@ export function pickRoom(e){
  while(o&&o.userData.index==null)o=o.parent
  const v=pointer.ray.intersectPlane(plane,new T.Vector3())
  let tile=v&&Math.abs(v.x)<2.5&&Math.abs(v.z)<2.5?Math.round(v.x)+2+5*(Math.round(v.z)+2):-1
- return {index:o?.userData.index,tile}
+ return {index:o?.userData.index,tile,x:v?.x,z:v?.z}
 }
 function profile(key,g){
  const [name,age]=key.split('-'),base=catalog.find(v=>v.name===name)
@@ -43,9 +43,26 @@ function profile(key,g){
 import {spots} from './family.js'
 let guests=[],roster=''
 function disposeTree(obj){obj.traverse(a=>{a.geometry?.dispose();a.material?.dispose()})}
+import {travelState} from './explore.js'
+let walker=travelState()
+export function position(){return walker.pose()}
+export function steer(x,z){walker.stick(x,z)}
+export function walkTo(x,z){return walker.guide(x,z)}
+export function syncPets(friends){
+ if(!inside?.h.town)return
+ residents({...inside,friends})
+}
+function cityFrame(t,dt){
+ const {x,z,face,moving}=walker.step(dt)
+ mount.position.set(x,.1,z);mount.rotation.y=moving?face:0
+ animate(rig,group,t,moving?'follow':'look',t*.001%6,trait,0,low,false,moving?{x:.24}:null)
+ group.position.x=group.position.z=group.rotation.y=0
+ if(moving&&!low)group.position.y+=.05*Math.abs(Math.sin(t*.014))
+ cam.position.set(x,8,z+9);cam.lookAt(x,.54,z);cam.updateMatrixWorld()
+}
 function residents(data){
- const friends=data?.friends||[],key=JSON.stringify([friends,data?.h])
- if(key===roster)return
+ const friends=data?.friends||[],key=JSON.stringify([friends.map(({pose,...f})=>f),data?.h])
+ if(key===roster){guests.forEach((q,i)=>q.pose=friends[i]?.pose);return}
  roster=key
  for(const q of guests){scene.remove(q.base);if(q.mesh)disposeTree(q.mesh)}
  guests=[]
@@ -55,7 +72,7 @@ function residents(data){
  const base=new T.Group(),body=new T.Group(),q={...f,base,body,tile:tiles[i]}
  guests.push(q)
  const [x,z]=center(q.tile)
- base.position.set(x,.08,z)
+ base.position.set(f.pose?.[0]??x,.08,f.pose?.[1]??z)
  base.scale.setScalar(f.key.endsWith('Adult')?.325:.41)
  base.add(body,foot.clone());scene.add(base)
  const {age,c}=profile(f.key,f.g)
@@ -73,6 +90,15 @@ function familyFrame(t,dt){
  for(const [i,q] of guests.entries()){
  if(!q.mesh)continue
  if(!low)q.mix.update(dt)
+ if(inside.h.town&&q.pose){
+ const dx=q.pose[0]-q.base.position.x,dz=q.pose[1]-q.base.position.z
+ const walking=Math.hypot(dx,dz)>.06
+ q.base.position.x+=dx*Math.min(1,dt*3);q.base.position.z+=dz*Math.min(1,dt*3)
+ q.base.rotation.y=walking?Math.atan2(dx,dz):0
+ animate(q.rig,q.body,t,walking?'follow':q.pose[2]?'love':'look',t*.001%3,q.trait,0,low,false,walking?{x:.24}:null)
+ q.body.position.x=q.body.position.z=q.body.rotation.y=0
+ continue
+ }
  const active=event?.id===q.id&&age>=0&&age<2.35
  const mode=['ball','food','look'][event?.kind-5]
  const {x,z}=q.base.position
@@ -97,6 +123,7 @@ export function enterRoom(data){
  const key=data?JSON.stringify(data):''
  if(key===layout)return
  if(!inside||!data){at=12;angle=.23}
+ if(data?.h.town&&!inside?.h.town)walker=travelState()
  residents(data)
  if(furniture&&data&&JSON.stringify([data.h,data.edit,data.selected,data.big,data.rug])===JSON.stringify([inside.h,inside.edit,inside.selected,inside.big,inside.rug])){
  inside=data;layout=key;at=12;path=[];travel=0;rest='';lastAuto=performance.now();return
@@ -112,6 +139,7 @@ export function enterRoom(data){
 export function orbit(dir){angle=Math.max(-.54,Math.min(.54,angle+dir));fit()}
 export function roam(tile){
  if(!inside||tile<0||tile>24)return false
+ if(inside.h.town){const [x,z]=center(tile);return walkTo(x,z)}
  const plan={slots:[...inside.h.slots,...guests.map(q=>q.tile)]}
  if(inside.h.town)plan.slots.unshift(...Array(8).fill(-1))
  let i=inside.h.slots.findIndex(v=>cell(v)===tile),steps=route(plan,at,tile)
@@ -127,6 +155,7 @@ export function roam(tile){
 }
 function homeFrame(t,dt){
  if(!low)furniture.drops?.forEach((d,i)=>d.position.y=4-(t*.003+i*1.37)%4)
+ if(inside.h.town)return cityFrame(t,dt)
  if(!inside.edit&&!low&&!path.length&&t-lastAuto>9000){
  lastAuto=t
  const choices=[12,17,13,11,...[0,1,5,11].map(i=>cell(inside.h.slots[i])).filter(n=>n>=0)]
@@ -150,6 +179,7 @@ function fit(){
  renderer?.setSize(Math.min(w*r,960),Math.min(h*r,1760),false)
  if(inside){
  let H=Math.max(8.7,(5.85+Math.abs(Math.sin(angle))*3.5)*h/w)
+ if(inside.h.town)H=Math.max(7,6.8*h/w)
  cam.position.set(Math.sin(angle)*10,7.8,Math.cos(angle)*10)
  cam.lookAt(0,.92,0)
  Object.assign(cam,{left:-H*w/h/2,right:H*w/h/2,top:H*(inside.edit?.407:.48),bottom:-H*(inside.edit?.593:.52)})

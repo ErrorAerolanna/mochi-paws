@@ -9,7 +9,7 @@ export function mapOf(ms){
  return {...clock(ms),town:true,slots:[...tiles,6,8,20,24]}
 }
 export function validTown(t){
- return t==null||Array.isArray(t.rugs)&&t.rugs.length<=4&&t.rugs.every(i=>Number.isInteger(i)&&!!rugs[i])&&t.rugs.includes(0)&&t.rugs.includes(t.rug)&&Number.isSafeInteger(t.walk)&&t.walk>=0
+ return t==null||(t.trip==null||typeof t.trip.date==='string'&&Number.isInteger(t.trip.mask)&&t.trip.mask>=0&&t.trip.mask<=15)&&Array.isArray(t.rugs)&&t.rugs.length<=4&&t.rugs.every(i=>Number.isInteger(i)&&!!rugs[i])&&t.rugs.includes(0)&&t.rugs.includes(t.rug)&&Number.isSafeInteger(t.walk)&&t.walk>=0
 }
 export function purchase(t,i){
  if(!Number.isInteger(i)||!rugs[i])return false

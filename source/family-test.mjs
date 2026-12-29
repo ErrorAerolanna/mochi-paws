@@ -30,3 +30,18 @@ frame(2100)
 if(process.argv[3])fs.writeFileSync(process.argv[3],pixels)
 assert.equal(roam(0),false)
 assert.equal(roam(10),true)
+import {travelState,landmarks,near,clear} from './explore.js'
+const travel=travelState()
+for(const [i,point] of [...landmarks,[-5,-5]].entries()){
+ assert.ok(travel.guide(...point))
+ for(let t=0;t<300;t++){travel.step(.05);assert.ok(clear(...travel.pose()))}
+ assert.equal(near(...travel.pose()),i)
+}
+travel.stick(-1,0)
+for(let t=0;t<100;t++)travel.step(.05)
+assert.ok(travel.pose()[0]>=-6)
+const world=await import('./scene.js')
+world.steer(-1,0)
+for(let t=2200;t<5200;t+=100)frame(t)
+assert.ok(world.position()[0]<-4)
+console.log('Open world navigation, boundaries and camera loop OK')

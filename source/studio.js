@@ -126,6 +126,43 @@ export function studio(h,select,edit,rug=0){
 export function town(h){
  const room=new T.Group(),props=[],drops=[]
  const grass=h.night?'#38626b':h.rain?'#70b2a0':'#8ed991',path=h.night?'#a48c98':'#ffd497'
+ box(room,0,-.33,0,13.35,.54,13.35,grass)
+ for(let i=-6;i<=6;i++){
+ for(const s of [-1,1]){
+ tree(room,i,6.65*s,.6+Math.abs(i%3)*.19)
+ if(i%2===0)tree(room,s*6.68,i,.84)
+ }
+ if(Math.abs(i)>2){
+ for(const [x,z] of [[i,0],[0,i]])box(room,x,-.018,z,.98,.096,.98,path)
+ }
+ }
+ for(const s of [-1,1]){
+ for(let j=0;j<4;j++)box(room,s*(1+j*.85),-.028,4.98,.88,.088,3.12,'#64bbdf')
+ for(let j=0;j<6;j++)oval(room,s*(1.05+j*.29),.026,4+j%3*.88,.43,.028,.065,cream)
+ for(let j=0;j<3;j++)rect(room,s*.48,.16,4+j,.085,.49,.085,wood)
+ box(room,s*5,-.03,0,2.8,.1,1.8,s<0?'#ffc5c7':'#f9d780')
+ }
+ for(let j=0;j<10;j++)box(room,0,.036,3.62+j*.29,1,.09,.275,wood)
+ for(let i=-6;i<=-4;i++){
+ rect(room,i,.5,-1,.16,1.2,.16,wood)
+ for(let j=0;j<5;j++)oval(room,i+.32*Math.sin(j*2),1.2+.16*(j%3),-1+.32*Math.cos(j*2),.86,.86,.83,j%2?'#ffa4bb':'#ffd4d6')
+ for(let j=0;j<6;j++)oval(room,i+.37*Math.sin(j*18),.04,.36*Math.cos(j*8),.12,.018,.08,cream)
+ }
+ for(let i=0;i<=16;i++){
+ const t=Math.PI*i/16
+ oval(room,5+Math.cos(t)*1.09,.18+1.85*Math.sin(t),-.56,.44,.46,.43,['#ed6d8f','#ffb556','#fff49e','#7bdeaa','#83beff','#b68afa'][Math.floor(i/3)])
+ }
+ for(let i=0;i<5;i++)box(room,-5,-.027,-5,2.15-i*.28,.094,2.15-i*.28,i%2?gold:'#9278be').rotation.y=i*.32
+ for(let i=0;i<6;i++)oval(room,-5+.48*Math.sin(i*1.047),.3,-5.76+.17*Math.cos(i*1.047),.26,.57+i*.15,.26,i%2?'#89f9ea':'#daa2ff')
+ const guide=new T.Group();guide.position.set(1,.05,1);room.add(guide);props.push(guide);guide.userData.index=5
+ oval(guide,0,.31,0,.62,.6,.5,'#ed9060');oval(guide,0,.7,0,.8,.65,.61,cream)
+ for(const s of [-1,1]){
+ oval(guide,s*.22,1,0,.18,.48,.2,cream).rotation.z=-s*.24
+ oval(guide,s*.14,.71,.288,.065,.09,.045,ink)
+ oval(guide,s*.24,.64,.236,.1,.045,.06,'#ffa69c')
+ }
+ oval(guide,0,.64,.31,.08,.06,.05,ink)
+ box(guide,0,1.57,0,.088,.32,.1,gold);oval(guide,0,1.32,0,.1,.1,.1,gold)
  box(room,0,-.25,0,5.55,.48,5.55,h.night?'#434071':'#ad7755')
  box(room,0,-.05,0,5.58,.19,5.58,grass)
  for(let i=0;i<25;i++){
@@ -172,6 +209,6 @@ export function town(h){
  oval(room,0,.078,0,1,.028,1,cream)
  for(let j=0;j<4;j++)oval(room,(j-1.5)*.16,.095,-.16+.07*Math.abs(j-1.5),.135,.025,.17,'#db8665')
  oval(room,0,.095,.12,.42,.025,.29,'#db8665')
- if(h.rain)for(let j=0;j<60;j++)drops.push(rect(room,Math.sin(j*73)*2.54,j%4,Math.cos(j*17)*2.54,.014,.18,.014,'#beeaff'))
+ if(h.rain)for(let j=0;j<60;j++)drops.push(rect(room,Math.sin(j*73)*6,j%4,Math.cos(j*17)*6,.014,.18,.014,'#beeaff'))
  return {room,props,drops}
 }
