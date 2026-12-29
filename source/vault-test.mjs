@@ -44,7 +44,7 @@ await a.syncNow('auto');await b.syncNow('auto')
 assert.equal(payload.coins,210);assert.equal(b.get().coins,220)
 assert.equal(plan(b.mode()[2],b.get(),remote),'conflict')
 assert.equal(plan(b.mode()[2],b.get(),{...remote,code:'other'}),'account')
-assert.ok(newer('0.15.0')&&!newer('0.9.1'))
+assert.ok(newer('0.16.0')&&!newer('0.9.1'))
 console.log('Legacy migration, 5 snapshots, recovery, stable IDs, two-device sync, conflict and account guard OK')
 const fresh=boot()
 fresh.click('choose');fresh.click('boxes');fresh.click('roll')
@@ -130,3 +130,45 @@ const roster=boot(crew.storage.get('mochi.v1')).get()
 assert.equal(roster.pets[0].work.active.slot,1)
 assert.equal(roster.pets[1].work.active.slot,2)
 assert.equal(roster.pets[2].work,undefined)
+import {inherit,reason,validLine} from './nursery.js'
+import {dna,genes} from './identity.js'
+import {pair} from './family.js'
+import {encode,decode} from './club.js'
+const parents=structuredClone(pack)
+parents.index=0;parents.pets.length=2
+const [dad,mom]=parents.pets
+dad.xp=mom.xp=760;dad.sex=1;mom.sex=2
+parents.family={ids:[],links:{}}
+assert.ok(reason(parents,dad,mom))
+parents.family.links[pair(dad,mom)]=2
+assert.equal(reason(parents,dad,mom),'')
+for(const key of ['fur','eye','size','second','hobby']){
+ const result=genes(inherit(dad,mom,()=>.65).code)
+ assert.equal(result[key],dna(mom)[key])
+}
+const star=inherit(dad,mom,()=>.01)
+assert.equal(genes(star.code).fur,6)
+assert.equal(genes(star.code).eye,6)
+assert.equal(decode(encode(['Nova',0,0,1,0,star.code,{theme:0,slots:Array(16).fill(-1)}]))[5],star.code)
+const hatch=boot(JSON.stringify(parents))
+for(const a of ['book','nestMenu','nestPair1','nestStart','nestHug','nestHug','nestTake'])hatch.click(a)
+const pending=JSON.parse(hatch.storage.get('mochi.v1'))
+assert.equal(pending.coins,parents.coins-50)
+assert.equal(pending.nest.held,true)
+assert.ok(pending.nest.ready-Date.now()>239000)
+assert.equal(pending.pets.length,2)
+pending.nest.ready=Date.now()-1
+const foster=boot(JSON.stringify(pending))
+for(const a of ['book','nestMenu','nestTake','nestTake'])foster.click(a)
+const born=boot(foster.storage.get('mochi.v1')).get()
+assert.equal(born.pets.length,3)
+const junior=born.pets[2]
+assert.equal(junior.bond,5)
+assert.equal(junior.xp,0)
+assert.equal(dna(junior).n,pending.nest.origin.code)
+assert.equal(born.nest,undefined)
+junior.sex=2;junior.xp=760
+assert.match(reason(born,dad,junior),/สายเลือด/)
+junior.origin.ids[0]=junior.petId
+assert.equal(validLine(born),false)
+console.log('Breeding, legacy save, rare DNA, family checks, offline timer and single adoption OK')

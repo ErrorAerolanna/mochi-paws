@@ -309,10 +309,62 @@ function tick(){
 const action=['food','pet','wash','sleep','ball'],items=shop.map(t=>t[0]),cost=shop.map(t=>t[2]),greet=()=>'<div class="paper">'+icon('mail')+'<h2>สวัสดีปีใหม่ 2027</h2><p>ถึง '+safe(s.player)+'<br>ขอบคุณที่อยู่ด้วยกันมาอีกปีนะ ปีนี้ขอให้มีวันดี ๆ เยอะขึ้น แล้วถ้าวันไหนเหนื่อย แวะมานั่งเล่นกับ '+safe(s.pets[0].name)+' ได้เสมอ</p>จาก เพื่อนของแก</div>'
 import {dna,genes,coats,eyes,traits2,menu,hobbies,bonus,initial,validHome,rot,cell,dye,pack,place,themes,tint,furnishings} from './identity.js'
 let draft=null,selected=0,undo=[],meal=-1,roomDrag,scrollX=0
+import {reason,startNest,welcome,validLine,fee} from './nursery.js'
+let firstPet=0,secondPet=-1,treePet=0
+function portrait(a){
+ return '<span class="portrait"><img width="66" src="'+asset(a)+'.png"><b>'+safe(a.name)+'</b><small>'+thai[a.b]+' · '+gender(a)+' · Lv.'+level(a)+'</small></span>'
+}
+function nestView(){
+ const n=s.nest,all=s.pets
+ const tree=btn('kin'+s.index,'สายตระกูล','book')
+ if(n){
+ const left=Math.max(0,Math.ceil((n.ready-now())/1000))
+ return panel('บ้านอนุบาล',stack(row(...n.origin.ids.map(id=>portrait(all.find(a=>a.petId===id)))), '<div class="nestCard">'+icon('heart')+'<h3>'+(left?'รอต้อนรับสมาชิกใหม่':'น้องพร้อมกลับบ้านแล้ว')+'</h3><b id="nestTime">'+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+'</b></div>',left?(n.held?'กอดแล้ว · ผูกพัน +5':btn('nestHug','กอดน้อง · ลดเวลา 1 นาที','heart','on')):big('nestTake','รับน้องและตั้งชื่อ','paw'),'<small>ปิดเว็บระหว่างรอได้</small>',tree))
+ }
+ const a=all[firstPet],b=all[secondPet]
+ if(b)return panel('ยืนยันคู่',stack(row(portrait(a),portrait(b)),'<div class="nestCard">'+[a,b].map(q=>safe(q.name)+' · '+coats[dna(q).fur]+' · ตา'+eyes[dna(q).eye]).join('<br>')+'</div>','ลูกจะได้สายพันธุ์ของพ่อหรือแม่ โอกาสพิเศษ 5% ได้ขนออโรราและตาแสงดาว','<small>รอ 5 นาที · มี '+s.coins+' เหรียญ</small>',btn('nestStart','เริ่มอนุบาล · '+fee+' เหรียญ','heart','on'),btn('nestMenu','เปลี่ยนคู่')))
+ return panel('จับคู่ · บ้านอนุบาล',stack(row(btn('nestPrev','‹'),portrait(a),btn('nestNext','›')),'<small>Lv.20 ทั้งคู่ · ผู้กับเมีย · เล่นด้วยกัน 2 ครั้ง<br>ข้ามสายพันธุ์ได้ในกลุ่มหมาหรือแมวเดียวกัน</small>',row(tree,btn('studio','ไปเล่นด้วยกัน','home')),all.length===1?'รับน้องเพิ่มจากกล่องก่อนนะ':'',...all.map((q,i)=>{
+ if(q===a)return ''
+ const why=reason(s,a,q)
+ return '<button class="matchPet '+(why?'':'on')+'" data-a="nestPair'+i+'"><img width="48" src="'+asset(q)+'.png"><span>'+safe(q.name)+' · '+gender(q)+' · Lv.'+level(q)+'<small>'+thai[q.b]+' · '+(why||'เลือกคู่นี้')+'</small></span></button>'
+ })))
+}
+function treeView(){
+ const a=s.pets[treePet],o=a.origin,g=dna(a)
+ const link=q=>btn('kin'+s.pets.indexOf(q),safe(q.name)+' · '+thai[q.b])
+ const kids=s.pets.filter(q=>q.origin?.ids.includes(a.petId))
+ return panel('สายตระกูล',stack(o?row(...o.ids.map(id=>link(s.pets.find(q=>q.petId===id)))):'รุ่นตั้งต้น',o?'↓':'',portrait(a),'<div class="nestCard">'+(o?.rare?'★ ออโรราพิเศษ<br>':'')+coats[g.fur]+' · ตา'+eyes[g.eye]+' · '+a.trait+'</div>',kids.length?'ลูกของน้อง ↓':'ยังไม่มีลูก',...kids.map(link),btn('nestMenu','บ้านอนุบาล','heart')))
+}
+setInterval(()=>{
+ if(page!=='nest'||!s.nest||document.hidden)return
+ const el=$('#nestTime'),left=Math.max(0,Math.ceil((s.nest.ready-now())/1000))
+ if(!el)return
+ if(!left&&el.textContent!=='0:00')return render()
+ el.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0')
+},1000)
+function nurseryClick(a){
+ if(a.startsWith('kin')){treePet=+a.slice(3);return open('lineage')}
+ if(a==='nestMenu'){if(page!=='nest')firstPet=s.index;secondPet=-1;return open('nest')}
+ if(page!=='nest')return
+ if(a==='nestPrev'||a==='nestNext'){firstPet=(firstPet+s.pets.length+(a==='nestNext'?1:-1))%s.pets.length;return render()}
+ if(a.startsWith('nestPair')){
+ const i=+a.slice(8),why=reason(s,s.pets[firstPet],s.pets[i])
+ if(why)return note(why)
+ secondPet=i;return render()
+ }
+ if(locked||temp||blocked)return note('รอให้บันทึกเกมได้ก่อนนะ')
+ const before=structuredClone(s)
+ if(a==='nestStart'){
+ if(!startNest(s,s.pets[firstPet],s.pets[secondPet],now()))return note(s.coins<fee?'เหรียญไม่พอ':'ตรวจสอบคู่อีกครั้ง')
+ }else if(a==='nestHug'&&s.nest&&!s.nest.held&&now()<s.nest.ready){s.nest.held=true;s.nest.ready-=60000}
+ else if(a!=='nestTake'||!welcome(s,now()))return render()
+ if(!save('ก่อนเปลี่ยนแปลงบ้านอนุบาล')){s=before;p=s.pets[s.index];return note('บันทึกไม่ได้ ยกเลิกรายการแล้ว')}
+ secondPet=-1;open(a==='nestTake'?'':'nest');burst()
+}
 function genome(){
  const g=dna(p)
  const lines=[['นิสัย',p.trait+' · '+traits2[g.second]],['เฉดขน',coats[g.fur]],['ดวงตา',eyes[g.eye]],['รูปร่าง',['จิ๋ว','พอดี','ตัวโต'][g.size]],['เสียง',['ทุ้ม','นุ่ม','กลาง','ใส','สูง'][g.tone]],['ชอบกิน',menu[g.food]],['ไม่ค่อยชอบ',menu[g.avoid]],['กิจกรรมโปรด',hobbies[g.hobby]]]
- return panel('DNA · '+safe(p.name),stack('<div class="genes">'+lines.map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')+'</div>','<small>รหัส '+g.n.toString(16).toUpperCase().padStart(8,'0')+' · เมนูโปรด +5 XP · กิจกรรมโปรด +3 XP</small>',row(btn('listen','ฟังเสียง','sound'),btn('meals','เลือกอาหาร','food'))))
+ return panel('DNA · '+safe(p.name),stack('<div class="genes">'+lines.map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')+'</div>','<small>รหัส '+g.n.toString(16).toUpperCase().padStart(8,'0')+' · เมนูโปรด +5 XP · กิจกรรมโปรด +3 XP</small>',btn('kin'+s.index,'สายตระกูล','book'),row(btn('listen','ฟังเสียง','sound'),btn('meals','เลือกอาหาร','food'))))
 }
 function meals(){
  const g=dna(p)
@@ -537,7 +589,7 @@ function render(){
  }
  if(phase==='boxes')html+=panel('เลือกกล่องของคุณ',stack('<div class="pickrow">'+[0,1,2].map(i=>boxBtn(i)).join('')+'</div><div class="pickrow">'+[3,4].map(i=>boxBtn(i)).join('')+'</div>','ทุกกล่องมีโอกาสเท่ากัน',big('roll',home?'ใช้ 1 ตั๋ว · มี '+s.tickets:'รับเพื่อนฟรี','paw'),home?'<small>ได้พันธุ์ซ้ำรับ 20 เหรียญ · ครบ 9 ครั้งที่ซ้ำ ครั้งถัดไปได้พันธุ์ใหม่หากยังมี</small>':''))
  if(phase==='reveal')html+=title('<h2>เคาะอีก '+(3-s.knock)+' ครั้ง</h2>'+hint('ได้ยินเสียงตอบไหม'))+'<button class="box" aria-label="เคาะ" data-a="knock">'+gift(colors[s.box])+'</button>'+bottom(btn('skip','เปิดทันที'))
- if(phase==='naming')html+=title('<h2>เจอกันแล้วนะ!</h2><div class="profile">'+thai[p.b]+' · '+gender(p)+' · '+p.trait+'</div>')+sheet(stack(row('<input style="flex:3;min-width:0" id="petname" aria-label="ชื่อน้อง" maxlength="28" value="'+safe(p.name)+'">',btn('dice','สุ่มชื่อ')),row(...sex.map((label,i)=>btn('sex'+i,label,'',i===(p.sex||0)?'edit on':'edit'))),big('name',home?'ยืนยัน':'ตั้งชื่อนี้','heart')))
+ if(phase==='naming')html+=title('<h2>'+(p.origin?.rare?'★ ออโรราพิเศษ':p.origin?'ยินดีต้อนรับลูกน้อย':'เจอกันแล้วนะ!')+'</h2><div class="profile">'+thai[p.b]+' · '+gender(p)+' · '+p.trait+'</div>')+sheet(stack(row('<input style="flex:3;min-width:0" id="petname" aria-label="ชื่อน้อง" maxlength="28" value="'+safe(p.name)+'">',btn('dice','สุ่มชื่อ')),row(...sex.map((label,i)=>btn('sex'+i,label,'',i===(p.sex||0)?'edit on':'edit'))),big('name',home?'ยืนยัน':'ตั้งชื่อนี้','heart')))
  if(phase==='greeting')html+=title('<h2>ลองลูบหัว '+safe(p.name)+'</h2>'+hint('น้องมีจดหมายมาฝาก'))+bottom(big('hello','ทักทาย','paw'))
  if(phase==='letter'||phase==='mail')html+=panel('จดหมายถึงคุณ',stack(greet(),phase==='letter'?'รับผ้าพันคอปีใหม่แล้ว':'',big('back','กลับบ้าน','home')),false)
  if(home&&!['choose','boxes','mail'].includes(page)){
@@ -562,10 +614,12 @@ function render(){
  if(page==='model'&&guestRoom)html=bar(btn('back','กลับชมรม','book')+btn('listen','ฟังเสียง','sound'))+title('<div class="profile">'+safe(decode(guestRoom.card)[0])+' · '+titles[guestRoom.room]+'</div>')
  if(page==='genome')html+=genome()
  if(page==='meals')html+=meals()
+ if(page==='nest')html=nestView()
+ if(page==='lineage')html=treeView()
  if(page==='jobs')html=jobView()
  if(page==='family')html+=familyPanel()
  if(indoor)html=city?townView(townMap):roomView(visitor)
- if(page==='book')html+=panel('สมุดเพื่อน '+new Set(s.pets.map(a=>a.b)).size+'/48',stack(btn('jobs',jobLabel(),'coin'),row(btn('genome','DNA','paw'),btn('studio','บ้าน 3D','home')),row(btn('netInfo',invited?'รับคำชวน':'ออนไลน์','heart','on'),btn('life','บันทึก','book')),btn('club','แลกการ์ดโมจิ','heart'),btn('album','ดูทั้ง 48 สายพันธุ์','book','on'),row(btn('rename','ชื่อและเพศ'),btn('age',lv<20?'ดูวัยโต':p.small?'กลับวัยโต':'กลับวัยเด็ก')),grid(s.pets.map((a,i)=>btn('switch'+i,'<img src="'+asset(a)+'.png"><span style="max-width:90%;overflow-wrap:anywhere">'+safe(a.name)+'</span><small>'+thai[a.b]+' · Lv.'+level(a)+'<br>'+new Date(a.date).toLocaleDateString('th-TH')+'</small>','',i===s.index?'tile on':'tile')).join('')),btn('dress','แต่งตัว','hat')))
+ if(page==='book')html+=panel('สมุดเพื่อน '+new Set(s.pets.map(a=>a.b)).size+'/48',stack(btn('nestMenu',s.nest?(now()>=s.nest.ready?'รับสมาชิกใหม่':'บ้านอนุบาล'):'จับคู่และสายตระกูล','heart','on'),btn('jobs',jobLabel(),'coin'),row(btn('genome','DNA','paw'),btn('studio','บ้าน 3D','home')),row(btn('netInfo',invited?'รับคำชวน':'ออนไลน์','heart','on'),btn('life','บันทึก','book')),btn('club','แลกการ์ดโมจิ','heart'),btn('album','ดูทั้ง 48 สายพันธุ์','book','on'),row(btn('rename','ชื่อและเพศ'),btn('age',lv<20?'ดูวัยโต':p.small?'กลับวัยโต':'กลับวัยเด็ก')),grid(s.pets.map((a,i)=>btn('switch'+i,'<img src="'+asset(a)+'.png"><span style="max-width:90%;overflow-wrap:anywhere">'+safe(a.name)+'</span><small>'+thai[a.b]+' · Lv.'+level(a)+'<br>'+new Date(a.date).toLocaleDateString('th-TH')+'</small>','',i===s.index?'tile on':'tile')).join('')),btn('dress','แต่งตัว','hat')))
  if(page==='age')html+=panel('เติบโตเมื่อ Lv.20','<div class="row">'+['Baby','Adult'].map((x,i)=>'<div><img style="width:100%" src="'+breeds[p.b]+'-'+x+'.png">'+['วัยเด็ก','โตเต็มวัย'][i]+'</div>').join('')+'</div><p>อีก '+(760-p.xp)+' XP ถึงวัยโต</p>'+btn('care','ไปดูแล','heart'))
  if(page==='play'){let d=s.daily;html+=panel('สนามเล่น',stack(btn('mini0','รับโมจิ · 30 วิ','basket'),btn('mini1','จับคู่เพื่อน · 45 วิ','play'),'<small>สถิติรับโมจิ '+s.best[0]+' · จับคู่ '+s.best[1]+'</small><div class="paper">ภารกิจวันนี้<p class="sm">ดูแล 2 แบบ '+Math.min(2,d.care.length)+'/2 · 30 เหรียญ<br>เล่นจบ 1 รอบ '+(d.m?1:0)+'/1 · 20 เหรียญ</p>'+(d.t?'รับตั๋วแล้ววันนี้':'ครบทั้งคู่รับ 1 ตั๋ว')+'</div>',btn('care','ดูแลน้อง','paw')))}
  }
@@ -606,7 +660,7 @@ async function photo(){
  let view=$('#stage');if($('#fallback').hidden){let h=1080*view.height/view.width;g.drawImage(view,0,1030-h*.69,1080,h)}else g.drawImage($('#fallback'),20,70,1040,1040)
  g.fillStyle='#3d1a29ee';g.fillRect(0,1060,1080,290);g.textAlign='center';g.fillStyle='#fff1c5';g.font='700 66px m';g.fillText('MOCHI PAWS',540,120);g.fillText(p.name,540,1150,1000);g.font='700 40px m';g.fillText(thai[p.b]+' · '+p.trait+' · Lv.'+level(p)+' · '+new Date(p.date).toLocaleDateString('th-TH'),540,1220);g.fillText('Happy New Year 2027',540,1300);download(c.toDataURL(),'MochiCard.png')
 }
-const valid=t=>t?.ver===1&&validTown(t.town)&&validFamily(t)&&(t.house==null||validHome(t.house))&&(t.cards==null||(Array.isArray(t.cards)&&t.cards.length<=48&&t.cards.every(decode)))&&[t.voice,t.fx].every(x=>x==null||Number.isFinite(x)&&x>=0&&x<=100)&&(t.room==null||Number.isInteger(t.room)&&t.room>=-1&&t.room<8)&&['home','naming','welcome','letter','reveal','greeting'].includes(t.phase)&&[t.coins,t.tickets,t.miss,t.rev,t.index].every(x=>Number.isSafeInteger(x)&&x>=0)&&Array.isArray(t.best)&&Array.isArray(t.owned)&&t.daily&&Array.isArray(t.daily.care)&&t.daily.care.every(Number.isInteger)&&Number.isSafeInteger(t.daily.paid)&&t.daily.paid>=0&&t.daily.paid<=40&&t.best.length===2&&t.best.every(x=>Number.isSafeInteger(x)&&x>=0)&&t.owned.every(x=>items.includes(x))&&typeof t.player==='string'&&(t.phase!=='reveal'||Number.isInteger(t.knock)&&t.knock>=0&&t.knock<=2&&Number.isInteger(t.box)&&t.box>=0&&t.box<=4)&&Array.isArray(t.pets)&&(t.phase==='welcome'?t.pets.length===0:!!t.pets[t.index])&&t.pets.every(a=>validWork(a)&&okLife(a)&&(a.sex==null||[0,1,2].includes(a.sex))&&Number.isInteger(a.b)&&breeds[a.b]&&Array.isArray(a.items)&&a.items.every(x=>items.includes(x))&&(!a.day||Array.isArray(a.care))&&typeof a.name==='string'&&a.name.length<40&&traits.includes(a.trait)&&Number.isFinite(a.xp)&&a.xp>=0&&Array.isArray(a.stats)&&a.stats.length===4&&a.stats.every(x=>Number.isFinite(x)&&x>=0&&x<=100)&&Number.isFinite(a.tick)&&Number.isFinite(a.date)&&Number.isFinite(a.bond))
+const valid=t=>t?.ver===1&&validTown(t.town)&&validFamily(t)&&(t.house==null||validHome(t.house))&&(t.cards==null||(Array.isArray(t.cards)&&t.cards.length<=48&&t.cards.every(decode)))&&[t.voice,t.fx].every(x=>x==null||Number.isFinite(x)&&x>=0&&x<=100)&&(t.room==null||Number.isInteger(t.room)&&t.room>=-1&&t.room<8)&&['home','naming','welcome','letter','reveal','greeting'].includes(t.phase)&&[t.coins,t.tickets,t.miss,t.rev,t.index].every(x=>Number.isSafeInteger(x)&&x>=0)&&Array.isArray(t.best)&&Array.isArray(t.owned)&&t.daily&&Array.isArray(t.daily.care)&&t.daily.care.every(Number.isInteger)&&Number.isSafeInteger(t.daily.paid)&&t.daily.paid>=0&&t.daily.paid<=40&&t.best.length===2&&t.best.every(x=>Number.isSafeInteger(x)&&x>=0)&&t.owned.every(x=>items.includes(x))&&typeof t.player==='string'&&(t.phase!=='reveal'||Number.isInteger(t.knock)&&t.knock>=0&&t.knock<=2&&Number.isInteger(t.box)&&t.box>=0&&t.box<=4)&&Array.isArray(t.pets)&&validLine(t)&&(t.phase==='welcome'?t.pets.length===0:!!t.pets[t.index])&&t.pets.every(a=>validWork(a)&&okLife(a)&&(a.sex==null||[0,1,2].includes(a.sex))&&Number.isInteger(a.b)&&breeds[a.b]&&Array.isArray(a.items)&&a.items.every(x=>items.includes(x))&&(!a.day||Array.isArray(a.care))&&typeof a.name==='string'&&a.name.length<40&&traits.includes(a.trait)&&Number.isFinite(a.xp)&&a.xp>=0&&Array.isArray(a.stats)&&a.stats.length===4&&a.stats.every(x=>Number.isFinite(x)&&x>=0&&x<=100)&&Number.isFinite(a.tick)&&Number.isFinite(a.date)&&Number.isFinite(a.bond))
 function click(a){
  if(blocked&&!/^(import|export|recover[0-4])$/.test(a))return
  if(['powerMode','pulseMode','remind','remindOff','addMobile'].includes(a))return mobileAction(a)
@@ -630,6 +684,7 @@ function click(a){
  if($('#nick'))nickname=$('#nick').value.trim()
  if(a==='sound'||a==='quiet'){let k=a==='sound'?'mute':a;s[k]=!s[k];if(s.mute)hush();save();return render()}
  if(page==='arrange'||['arrange','orbitL','orbitR'].includes(a))return studioAction(a)
+ if(a.startsWith('nest')||a.startsWith('kin'))return nurseryClick(a)
  if(a==='jobs'||page==='jobs'&&(a==='back'||a.startsWith('wk')))return jobAction(a)
  if(a==='city'||page==='city'&&(a.startsWith('ct')||a==='back'&&placeId>=0))return cityAction(a)
  if(page==='family'&&a.startsWith('lead')&&mates().includes(s.pets[+a.slice(4)])){lead(+a.slice(4));return open('studio')}

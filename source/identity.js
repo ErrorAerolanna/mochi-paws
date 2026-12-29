@@ -1,22 +1,28 @@
 export const menu=['แซลมอน','ไก่ย่าง','ฟักทอง','ทูน่า','มันหวาน','ไข่ตุ๋น']
 export const hobbies=['กินข้าว','อ้อนให้ลูบ','อาบน้ำ','งีบหลับ','เล่นบอล']
 export const traits2=['ติดคน','ชอบสำรวจ','รักสงบ','จอมเด้ง','ขี้อาย','ชอบโชว์']
-export const eyes=['น้ำผึ้ง','มรกต','ทะเล','อเมทิสต์','โกโก้','ฟ้าใส']
-export const iris=['#c47a27','#27937b','#3762ab','#935dc0','#6b3826','#43b3d6']
-export const coats=['ดั้งเดิม','คาราเมล','มุกชมพู','ชาเย็น','หมอกม่วง','ครีม']
-export const shades=['','#cb7939','#f7afaf','#f4ad55','#9992ba','#ffe7c0']
+export const eyes=['น้ำผึ้ง','มรกต','ทะเล','อเมทิสต์','โกโก้','ฟ้าใส','แสงดาว']
+export const iris=['#c47a27','#27937b','#3762ab','#935dc0','#6b3826','#43b3d6','#e04598']
+export const coats=['ดั้งเดิม','คาราเมล','มุกชมพู','ชาเย็น','หมอกม่วง','ครีม','ออโรรา']
+export const shades=['','#cb7939','#f7afaf','#f4ad55','#9992ba','#ffe7c0','#6af6ef']
 export function seed(id){
  let v=2166136261
  for(const c of id)v=Math.imul(v^c.charCodeAt(0),16777619)
  return v>>>0
 }
 export function genes(n){
+ if(n>=2**32){
+ let bits=n-2**32
+ function take(m){let v=bits%m;bits=Math.floor(bits/m);return v}
+ const fur=take(7),eye=take(7),size=take(3),second=take(6),hobby=take(5)
+ return {...genes(n>>>0),n,fur,eye,size,second,hobby,scale:[.91,1,1.065][size],pace:[1,.99,.84,1.19,.91,1.12][second],habit:['love','look','yawn','ball','scratch','paw'][second]}
+ }
  let v=n
  function rand(k){v=(Math.imul(1664525,v)+1013904223)>>>0;return Math.floor(v/4294967296*k)}
  const food=rand(6),avoid=(food+1+rand(5))%6,second=rand(6),size=rand(3),tone=rand(5)
  return {n,second,size,tone,food,avoid,eye:rand(6),fur:rand(6),ear:rand(3),tail:rand(3),hobby:rand(5),scale:[.91,1,1.065][size],pitch:[.91,.955,1,1.045,1.09][tone],pace:[1,.99,.84,1.19,.91,1.12][second],habit:['love','look','yawn','ball','scratch','paw'][second]}
 }
-export const dna=a=>genes(seed(a.petId))
+export const dna=a=>genes(a.origin?.code??seed(a.petId))
 export function bonus(a,i,meal){
  const g=dna(a)
  return (g.hobby===i?3:0)+(i===0&&g.food===meal?5:0)

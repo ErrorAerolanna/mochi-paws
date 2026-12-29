@@ -37,7 +37,7 @@ export function pickRoom(e){
 }
 function profile(key,g){
  const [name,age]=key.split('-'),base=catalog.find(v=>v.name===name)
- const c=g?{...base,g,coat:g.fur?'#'+new T.Color(base.coat).lerp(new T.Color(shades[g.fur]),.22).getHexString():base.coat,iris:iris[g.eye],ear:base.ear*(.94+g.ear*.06),tail:base.tail*(.9+.1*g.tail)}:base
+ const c=g?{...base,g,coat:g.fur?'#'+new T.Color(base.coat).lerp(new T.Color(shades[g.fur]),g.fur===6?.65:.22).getHexString():base.coat,iris:iris[g.eye],ear:base.ear*(.94+g.ear*.06),tail:base.tail*(.9+.1*g.tail)}:base
  return {age,c}
 }
 import {spots} from './family.js'
