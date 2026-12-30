@@ -11,6 +11,7 @@ export function seed(id){
  return v>>>0
 }
 export function genes(n){
+ if(n>=5000000000){const i=Math.floor((n-5000000000)/65536);return {...genes(n%65536),n,edition:i,eye:[2,3,1,0][i],fur:[4,2,3,5][i]}}
  if(n>=2**32){
  let bits=n-2**32
  function take(m){let v=bits%m;bits=Math.floor(bits/m);return v}
@@ -22,7 +23,7 @@ export function genes(n){
  const food=rand(6),avoid=(food+1+rand(5))%6,second=rand(6),size=rand(3),tone=rand(5)
  return {n,second,size,tone,food,avoid,eye:rand(6),fur:rand(6),ear:rand(3),tail:rand(3),hobby:rand(5),scale:[.91,1,1.065][size],pitch:[.91,.955,1,1.045,1.09][tone],pace:[1,.99,.84,1.19,.91,1.12][second],habit:['love','look','yawn','ball','scratch','paw'][second]}
 }
-export const dna=a=>genes(a.origin?.code??seed(a.petId))
+export const dna=a=>genes(a.edition!=null?5000000000+65536*a.edition+seed(a.petId)%65536:a.origin?.code??seed(a.petId))
 export function bonus(a,i,meal){
  const g=dna(a)
  return (g.hobby===i?3:0)+(i===0&&g.food===meal?5:0)

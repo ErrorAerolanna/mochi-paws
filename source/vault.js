@@ -1,4 +1,4 @@
-export const release='0.16.0'
+export const release='0.19.0'
 export const uid=()=>crypto.randomUUID()
 export function migrate(input,check,id=uid){
  const t=structuredClone(input)

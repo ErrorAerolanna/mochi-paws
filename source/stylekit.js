@@ -11,6 +11,14 @@ export function equip(list,item){
 }
 export function wardrobe(r,items){
  const {head,root,spine,adult,dy,c}=r,has=x=>items.includes(x),q=adult?1:.77,n=(adult?1.27:.735)+dy,z=(adult?.51:.28)+.2*(c.length-1),gold=0xffb52d
+ if(c.g?.edition!=null){
+ const j=c.g.edition,col=[0x57dbff,0xff79a9,0x81db58,0xa086ff][j]
+ for(let k=0;k<5+j;k++){
+ const t=k*Math.PI*2/(5+j)
+ orb(head,.53+Math.sin(t)*.135,.55+Math.cos(t)*.135,.62,.068,.125,.069,col,-t)
+ }
+ orb(head,.53,.55,.68,.105,.105,.07,gold)
+ }
  if(has('hat')||has('beret')){
  let a=has('hat')
  orb(head,0,.856,0,.53,.24,.49,a?0x008e8b:0x923077,a?0:.24)

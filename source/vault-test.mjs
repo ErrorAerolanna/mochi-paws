@@ -10,7 +10,7 @@ let remote={version:0,code:'a'},payload
 function boot(raw,mobile={}){
  const storage=new Map(raw==null?[]:[['mochi.v1',raw]])
  const noop=()=>{},el={value:'',style:{},append:noop,prepend:noop,dataset:{},classList:{toggle:noop}}
- const env={performance,structuredClone,crypto,TextEncoder,TextDecoder,btoa,atob,AbortSignal,console,window:{MOCHI:{},...mobile},setInterval:noop,setTimeout:noop,clearTimeout:noop,addEventListener:noop,confirm:()=>true,document:{createElement:()=>el,querySelector:k=>k==='#shiftProgress'?{}:el},matchMedia:()=>({matches:false}),location:{hostname:'mochi-paws-27-k7m9.pluckytern2048.chatgpt.site'},display:noop,steer:noop,walkTo:noop,syncPets:noop,position:()=>[0,0],roam:noop,enterRoom:noop,refresh:noop,turn:noop,hush:noop,visit:noop,effect:noop,voice:noop,storage,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},fetch:async(u,opt)=>{
+ const env={performance,structuredClone,crypto,TextEncoder,TextDecoder,btoa,atob,AbortSignal,console,window:{MOCHI:{},...mobile},setInterval:noop,setTimeout:noop,clearTimeout:noop,addEventListener:noop,confirm:()=>true,document:{createElement:()=>el,querySelector:k=>k==='#shiftProgress'?{}:el},matchMedia:()=>({matches:false}),location:{hostname:'mochi-paws-27-k7m9.pluckytern2048.chatgpt.site'},display:noop,steer:noop,walkTo:noop,syncPets:noop,position:()=>[0,0],roam:noop,enterRoom:noop,refresh:noop,act:noop,turn:noop,hush:noop,visit:noop,effect:noop,voice:noop,storage,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},fetch:async(u,opt)=>{
  const {op,save,version}=JSON.parse(opt.body)
  if(op==='backup'){assert.equal(version,remote.version);payload=save;remote.version++}
  return {ok:true,json:async()=>({...remote,save:payload})}
@@ -44,7 +44,7 @@ await a.syncNow('auto');await b.syncNow('auto')
 assert.equal(payload.coins,210);assert.equal(b.get().coins,220)
 assert.equal(plan(b.mode()[2],b.get(),remote),'conflict')
 assert.equal(plan(b.mode()[2],b.get(),{...remote,code:'other'}),'account')
-assert.ok(newer('0.17.0')&&!newer('0.9.1'))
+assert.ok(newer('0.20.0')&&!newer('0.9.1'))
 console.log('Legacy migration, 5 snapshots, recovery, stable IDs, two-device sync, conflict and account guard OK')
 const fresh=boot()
 fresh.click('choose');fresh.click('boxes');fresh.click('roll')
@@ -181,3 +181,18 @@ for(const xy of [[-5,0],[0,5],[5,0],[-5,0],[-5,-5],[5,0],[-5,-5]]){
 assert.equal(explorer.get().coins,123+40)
 assert.equal(boot(explorer.storage.get('mochi.v1')).get().town.trip.mask,15)
 console.log('Daily stamps and secret reward only once OK')
+import {season,prize,stamp,best,rhythm} from './festival.js'
+assert.equal(season('2026-12-31').key,season('2027-01-01').key)
+const fairGame=boot(raw)
+const dayKey=new Date(Date.now()+25200000).toISOString().slice(0,10)
+const fstate=fairGame.get()
+stamp(fstate,dayKey,1)
+best(fstate,dayKey,'race',rhythm(600)*10)
+assert.equal(prize(fstate,dayKey),false)
+for(const a of ['play','ffFair','ffArena','ffCute','ffPose1','ffFair','ffPrize'])fairGame.click(a)
+const eventSave=boot(fairGame.storage.get('mochi.v1')).get()
+assert.equal(eventSave.pets.length,2)
+assert.equal(prize(eventSave,dayKey),false)
+assert.equal(dna(eventSave.pets[1]).edition,season(dayKey).i)
+assert.equal(eventSave.cup.race.score,100)
+console.log('Festival year boundary, cup, prize, reload and duplicate guard OK')

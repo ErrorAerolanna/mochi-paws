@@ -8,6 +8,7 @@ const db=new DatabaseSync(':memory:')
 db.exec(readFileSync('drizzle/0000_club.sql','utf8').replaceAll('--> statement-breakpoint',''))
 db.exec(readFileSync('drizzle/0001_town.sql','utf8').replaceAll('--> statement-breakpoint',''))
 db.exec(readFileSync('drizzle/0002_motion.sql','utf8'))
+db.exec(readFileSync('drizzle/0003_fair.sql','utf8').replaceAll('--> statement-breakpoint',''))
 const shim={prepare(sql){const q=db.prepare(sql);return {bind(...v){return {first:()=>q.get(...v),all:()=>({results:q.all(...v)}),run:()=>({meta:q.run(...v)})}}}}}
 async function send(uid,op,data={}){
  const r=await api(new Request('https://game/api/club',{method:'POST',headers:{Origin:'https://game','Content-Type':'application/json'},body:JSON.stringify({op,...data})}),shim,uid)
@@ -55,3 +56,40 @@ console.log('3 accounts, private saves, friend privacy, daily stickers, mood and
 assert.equal((await send('a','status')).version,1)
 assert.ok((await send('a','backup',{save,version:1,account:b.code})).error)
 assert.equal((await send('a','load',{account:a.code})).version,1)
+const date=new Date(Date.now()+25200000).toISOString().slice(0,10)
+for(const score of [45,90,55])await send('a','score',{game:'race',date,b:0,score})
+assert.equal((await send('a','ranks',{game:'race'})).board[0].score,90)
+assert.ok((await send('a','score',{game:'race',date,b:0,score:110})).error)
+function player(b,item){
+ return {playerId:crypto.randomUUID(),rev:1,phase:'home',ver:1,index:0,pets:[0,b].map(b=>({b,petId:crypto.randomUUID(),sex:1,xp:15,trait:'ขี้เล่น',items:[]})),owned:['scarf',item]}
+}
+const X=player(2,'bow'),Y=player(3,'hat'),Z=player(1,'hat')
+for(const [id,save] of [['X',X],['Y',Y],['Z',Z]]){
+ await send(id,'join');await send(id,'backup',{save,version:0})
+}
+async function actAs(user,op,params){
+ const {code,version}=await send(user,'status')
+ return send(user,op,{account:code,version,...params})
+}
+const post=await actAs('X','offer',{asset:'bow',want:'hat'})
+const tok=post.offers[0].token
+assert.ok((await actAs('X','exchange',{asset:'hat',token:tok})).error)
+const swapResult=await actAs('Y','exchange',{asset:'hat',token:tok})
+assert.deepEqual(swapResult.save.owned,['scarf','bow'])
+assert.deepEqual((await send('X','load')).save.owned,['scarf','hat'])
+assert.ok((await actAs('Z','exchange',{asset:'hat',token:tok})).error)
+assert.ok((await send('X','backup',{version:2,save:X})).error)
+const second=await actAs('X','offer',{asset:X.pets[1].petId,want:3})
+const traded=await actAs('Y','exchange',{asset:Y.pets[1].petId,token:second.offers[0].token})
+assert.equal(traded.save.pets[1].petId,X.pets[1].petId)
+assert.equal((await send('X','load')).save.pets[1].petId,Y.pets[1].petId)
+assert.ok((await actAs('X','offer',{asset:X.pets[0].petId,want:1})).error)
+console.log('Trade atomicity, single claim, stale saves and daily best scores OK')
+const againOffer=await actAs('X','offer',{asset:'hat',want:'bow'})
+const cancelToken=againOffer.offers[0].token
+await send('X','cancelOffer',{token:cancelToken})
+assert.ok((await actAs('Y','exchange',{asset:'bow',token:cancelToken})).error)
+const timed=await actAs('X','offer',{asset:'hat',want:'bow'})
+db.exec('UPDATE offers SET expires=0')
+assert.ok((await actAs('Y','exchange',{asset:'bow',token:timed.offers[0].token})).error)
+console.log('Cancellation and expiration OK')

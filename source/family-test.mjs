@@ -45,3 +45,13 @@ world.steer(-1,0)
 for(let t=2200;t<5200;t+=100)frame(t)
 assert.ok(world.position()[0]<-4)
 console.log('Open world navigation, boundaries and camera loop OK')
+for(let i=0;i<4;i++){
+ const skin=genes(5000000000+i*65536+21)
+ await new Promise(resolve=>{
+ DefaultLoadingManager.onLoad=resolve
+ display(['Shiba','Persian','Corgi','Siamese'][i]+'-Baby',[],false,'ขี้เล่น',false,skin)
+ })
+ frame(5500+i*200)
+ assert.ok(pixels.some(x=>x))
+}
+console.log('Four limited editions rendered')

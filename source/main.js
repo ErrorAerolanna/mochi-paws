@@ -364,7 +364,7 @@ function nurseryClick(a){
 function genome(){
  const g=dna(p)
  const lines=[['นิสัย',p.trait+' · '+traits2[g.second]],['เฉดขน',coats[g.fur]],['ดวงตา',eyes[g.eye]],['รูปร่าง',['จิ๋ว','พอดี','ตัวโต'][g.size]],['เสียง',['ทุ้ม','นุ่ม','กลาง','ใส','สูง'][g.tone]],['ชอบกิน',menu[g.food]],['ไม่ค่อยชอบ',menu[g.avoid]],['กิจกรรมโปรด',hobbies[g.hobby]]]
- return panel('DNA · '+safe(p.name),stack('<div class="genes">'+lines.map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')+'</div>','<small>รหัส '+g.n.toString(16).toUpperCase().padStart(8,'0')+' · เมนูโปรด +5 XP · กิจกรรมโปรด +3 XP</small>',btn('kin'+s.index,'สายตระกูล','book'),row(btn('listen','ฟังเสียง','sound'),btn('meals','เลือกอาหาร','food'))))
+ return panel('DNA · '+safe(p.name),stack(p.edition!=null?'★ '+events[p.edition][1]+' · ลิมิเต็ด':'','<div class="genes">'+lines.map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')+'</div>','<small>รหัส '+g.n.toString(16).toUpperCase().padStart(8,'0')+' · เมนูโปรด +5 XP · กิจกรรมโปรด +3 XP</small>',btn('kin'+s.index,'สายตระกูล','book'),row(btn('listen','ฟังเสียง','sound'),btn('meals','เลือกอาหาร','food'))))
 }
 function meals(){
  const g=dna(p)
@@ -582,7 +582,7 @@ function townView(h){
  const q=trip()
  body=stack('<div class="nestCard">มะลิ · ไกด์กระต่าย<br>ไปครบ 3 จุด รับ 30 เหรียญวันละครั้ง<br>ลองหาคริสตัลทางตะวันตกเฉียงเหนือด้วยนะ</div>',...stops.map((v,i)=>btn('ctRoute'+i,(q.mask&(1<<i)?'✓ ':'ไป ')+v+' · '+['ตะวันตก','ตะวันออก','ใต้'][i])),btn('ctHome','กลับลานกลางเมือง'))
  }
- if(placeId===6)body=stack(...venues.map((v,i)=>btn('ctGo'+i,v)),btn('jobs',jobLabel(),'coin','on'),btn('ctHome','กลับลานกลางเมือง'))
+ if(placeId===6)body=stack(btn('ffFair','เทศกาล · ตลาด · แข่งขัน','gift','on'),...venues.map((v,i)=>btn('ctGo'+i,v)),btn('jobs',jobLabel(),'coin','on'),btn('ctHome','กลับลานกลางเมือง'))
  if(placeId===7)body=stack(live?'เพื่อนในเมืองจะเห็นอีโมจิของคุณ':'เปิดพบเพื่อนเพื่อส่งอีโมจิให้เพื่อนในเมือง',row(...greetings.slice(1).map((v,i)=>btn('ctSay'+i,v))),live?'':btn('ctLive','พบเพื่อน'))
  return panel([...venues,'สำรวจเมือง','แผนที่เมือง','ทักทาย'][placeId],stack(body,btn('ctMap','กลับลานกลางเมือง')))
 }
@@ -640,6 +640,128 @@ function roomUp(e){
  if(u.tile!==-1)change(h=>place(h,selected,u.tile))
 }
 
+import {events,season,stamp,prize,eventOK,themeFor,datePose,beauty,rhythm,best} from './festival.js'
+import {inventory,goods,possible} from './exchange.js'
+let sprint=null,latest=null,board=null,offers=[],offerIndex=-1,marketMsg='',picked='',fairBusy=false
+const labelOf=k=>typeof k==='number'?thai[k]:shop.find(v=>v[0]===k)?.[1]||''
+const listing=e=>typeof e.kind==='number'?safe(s.pets.find(a=>a.petId===e.id)?.name)+' · '+labelOf(e.kind):labelOf(e.kind)
+const seasonBits=()=>s.fest?.key===season(day()).key?s.fest.bits:0
+function fairView(){
+ const {event:[title,name,b,dates,color]}=season(day()),bits=seasonBits()
+ return panel('เทศกาล'+title,stack('<div class="fairHero" style="--accent:'+color+'"><img src="'+breeds[b]+'-Baby.png"><div><small>'+dates+' · LIMITED</small><br><b>'+name+'</b><br>สะสมครบ 3 ตรา</div></div>',
+ ...['ดูแลน้อง 1 ครั้ง','วิ่งให้จบ 1 รอบ','ประกวดความน่ารัก'].map((v,i)=>btn(['care','ffRace','ffCute'][i],(bits&(1<<i)?'✓ ':'○ ')+v)),
+ bits===7?s.fest.claimed?'รับน้องประจำฤดูแล้ว':big('ffPrize','รับน้องลิมิเต็ด','gift'):'<small>รับฟรีหนึ่งครั้งต่อฤดู · อยู่กับเราถาวร</small>',row(btn('ffArena','สนามแข่ง','play'),btn('ffMarket','ตลาด','coin'))))
+}
+function arena(){
+ const today=s.cup?.date===day()?s.cup:{}
+ return panel('Mochi Cup',stack(portrait(p),btn('ffRace','วิ่งจับจังหวะ · '+(today.race?.score??'–'),'play','on'),btn('ffCute','ประกวดความน่ารัก · '+(today.cute?.score??'–'),'heart'),'<small>อันดับรายวัน · เริ่มใหม่เที่ยงคืนเวลาไทย</small>',row(btn('ffRankrace','อันดับวิ่ง'),btn('ffRankcute','อันดับน่ารัก')),btn('ffFair','เทศกาลและตลาด','gift')))
+}
+function track(){
+ return panel('วิ่งจับจังหวะ',stack('<div class="lanes">'+[asset(p),'Corgi-Baby','Siamese-Baby'].map((b,i)=>'<div><img id="lane'+i+'" src="'+b+'.png"></div>').join('')+'</div>','แตะตอนจุดอยู่กลางแถบสีเขียว<br>แตะได้รอบละ 1 ครั้ง · 10 รอบ','<div class="tempo"><i id="beat"></i></div><b id="raceInfo">เตรียมตัว</b>',sprint?big('ffTap','วิ่ง!','paw'):big('ffStart','เริ่ม 12 วินาที','play'),'<small>แข่งกับคู่ซ้อมในเครื่อง</small>'))
+}
+function finishCup(kind,score){
+ sprint=null;const prev=structuredClone(s)
+ best(s,day(),kind,score)
+ if(!save()){s=prev;p=s.pets[s.index];open('arena');return note('บันทึกคะแนนไม่ได้')}
+ latest={kind,score};open('cupResult');burst()
+}
+function raceLoop(){
+ if(!sprint||page!=='sprint')return
+ const t=performance.now()-sprint.start
+ if(t>=12000)return finishCup('race',sprint.score)
+ $('#beat').style.left=t%1200/12+'%'
+ $('#raceInfo').textContent='รอบ '+(1+Math.floor(t/1200))+'/10 · '+sprint.score+' คะแนน'
+ ;[sprint.score,t/160,t/220].forEach((x,i)=>$('#lane'+i).style.left=x*.8+'%')
+ requestAnimationFrame(raceLoop)
+}
+function fairPanel(){
+ if(page==='fair')return fairView()
+ if(page==='arena')return arena()
+ if(page==='sprint')return track()
+ if(page==='cute')return panel('เวทีน่ารัก',stack(portrait(p),'ธีมวันนี้ · '+themeFor(day())[0],'<div class="paper">ดูแล 40 · เครื่องแต่งกาย 20<br>เข้าธีม 20 · ท่าโพส 20<br>'+themeFor(day()).slice(1).map(labelOf).join(' · ')+'</div>',btn('dress','แต่งตัว','hat'),'กรรมการชอบท่า '+['ขอมือ','เอียงคอ','ส่งใจ'][datePose(day())],row(...['ขอมือ','เอียงคอ','ส่งใจ'].map((v,i)=>btn('ffPose'+i,v))),'<small>เลือกท่าเพื่อส่งประกวด</small>'))
+ if(page==='cupResult')return panel('ผลการแข่งขัน',stack('<h2>'+latest.score+' / 100</h2>',latest.kind==='race'?'อันดับ '+(1+(latest.score<75)+(latest.score<55))+' จาก 3 ตัว':'คะแนนจากกรรมการในเกม','สถิติวันนี้ '+s.cup[latest.kind].score,btn('ffSend'+latest.kind,'ส่งสถิติขึ้นอันดับ','coin','on'),btn('ffArena','แข่งอีกครั้ง'),btn('ffFair','ดูตราเทศกาล')))
+ if(page==='ranks')return panel(board.game==='race'?'อันดับวิ่ง':'อันดับความน่ารัก',stack('20 อันดับรายวัน',...(board.rows.length?board.rows.map((r,i)=>'<div class="rankline '+(r.mine?'self':'')+'"><b>#'+(i+1)+'</b>'+thai[r.breed]+(r.mine?' · คุณ':'')+'<b>'+r.score+'</b></div>'):['ยังไม่มีผู้ส่งคะแนน']),btn('ffArena','สนามแข่ง')))
+ if(page==='market')return marketView()
+}
+function marketView(){
+ const entries=inventory(s)
+ const chosen=entries.find(v=>v.id===picked)
+ const offer=offers[offerIndex]
+ const back=btn('ffReset','กลับตลาด')
+ if(offer)return panel('เลือกของที่จะแลก',stack('รับ '+labelOf(offer.kind)+' แลกกับ '+labelOf(offer.want),...entries.map((e,i)=>e.kind===offer.want&&possible(s,e.id,offer.kind)?btn('ffTake'+i,listing(e)):'').filter(Boolean),'<small>แสดงเฉพาะของที่แลกได้</small>',back))
+ if(chosen){
+ const wants=typeof chosen.kind==='number'?thai.map((_,i)=>i):goods
+ return panel('ต้องการอะไรกลับมา',stack('ให้ '+listing(chosen),back,...wants.filter(k=>possible(s,picked,k)).map(k=>btn('ffPost'+k,labelOf(k)))))
+ }
+ if(picked==='new')return panel('เลือกสิ่งที่ให้',stack(back,'<small>ถอดของก่อน · สลับออกจากตัวหลักและบ้าน · งดตัวลิมิเต็ด ตัวในสายตระกูล และตัวติดกะ</small>',...(entries.length?entries.map((e,i)=>btn('ffPick'+i,listing(e))):['ยังไม่มีของที่แลกได้'])))
+ return panel('ตลาดแลกเปลี่ยน',stack('<small>แลก 1 ต่อ 1 · หมดอายุใน 24 ชม. หรือเมื่อเจ้าของซิงก์เซฟใหม่</small>',marketMsg, row(btn('ffRefresh','รีเฟรช'),btn('ffNew','ลงแลก','coin','on')),btn('vault','จัดการ Cloud Save'),...offers.map((o,i)=>btn(o.mine?'ffCancel'+i:'ffOffer'+i,(o.mine?'ถอนข้อเสนอ · ให้ ':'รับ ')+labelOf(o.kind)+(o.lv?' Lv.'+o.lv:'')+(o.mine?' ⇄ ขอ ':' ⇄ ให้ ')+labelOf(o.want))),btn('ffFair','กลับเทศกาล')))
+}
+async function serviceFair(op,params){
+ if(fairBusy||locked||working)return note('รอสักครู่แล้วลองอีกครั้ง')
+ if(!hosted)return note('เปิดเว็บหลักเพื่อใช้ออนไลน์')
+ const trading=['offer','exchange'].includes(op)
+ if(trading&&(!link||link.player!==s.playerId||link.rev!==s.rev||temp))return note('เปิดซิงก์และรอให้เซฟล่าสุดขึ้นคลาวด์ก่อน')
+ const rev=s.rev,from=page,oldLink=link
+ fairBusy=true
+ try{
+ const data=await requestSave(op,{...params,...(trading?{account:link.account,version:link.version}:{})})
+ if(op==='exchange'){
+ if(s.rev!==rev||oldLink!==link||localStorage.getItem(key)!==lastRaw||!restore(unpack(data.save),'ก่อนแลก',true))return note('แลกสำเร็จ · โหลดเซฟคลาวด์ล่าสุด')
+ setLink({account:data.code,version:data.version,player:s.playerId,rev:s.rev})
+ return note('แลกสำเร็จแล้ว')
+ }
+ if(page!==from)return
+ if(data.board){board={game:params.game,rows:data.board};open('ranks');return}
+ offers=data.offers;marketMsg=link&&data.version>link.version?'คลาวด์มีข้อมูลใหม่ อาจมีคนรับแลกแล้ว · ไปที่ Cloud Save แล้วโหลดคลาวด์ก่อนเล่นต่อ':offers.length?'':'ยังไม่มีข้อเสนอ';picked='';offerIndex=-1;open('market')
+ }catch(e){if(e.message==='signin')open('signin');else note(e.message==='กรุณาเชื่อมบัญชีใหม่'?'เปิดสมุด → ออนไลน์ แล้วเข้าชมรมก่อน':e.message)}
+ finally{fairBusy=false}
+}
+function fairClick(a){
+ if(fairBusy)return note('กำลังติดต่อเซิร์ฟเวอร์')
+ if(a==='ffFair')return open('fair')
+ if(a==='ffArena')return open('arena')
+ if(a==='ffRace'){sprint=null;return open('sprint')}
+ if(a==='ffStart'&&!sprint&&page==='sprint'){sprint={start:performance.now(),score:0,last:-1};render();return raceLoop()}
+ if(a==='ffTap'&&sprint){
+ const ms=performance.now()-sprint.start,r=Math.floor(ms/1200)
+ if(r<10&&r>sprint.last){sprint.score+=rhythm(ms);sprint.last=r}return
+ }
+ if(a==='ffCute')return open('cute')
+ if(a.startsWith('ffPose')){act(['paw','look','love'][+a.slice(6)]);return finishCup('cute',beauty(p,day(),+a.slice(6)))}
+ if(a==='ffPrize'){
+ const prev=structuredClone(s)
+ if(!prize(s,day()))return render()
+ if(!save()){s=prev;p=s.pets[s.index];return note('บันทึกไม่ได้')}
+ open('');burst();return
+ }
+ if(a.startsWith('ffRank'))return serviceFair('ranks',{game:a.slice(6)})
+ if(a.startsWith('ffSend')){
+ const game=a.slice(6),v=s.cup?.[game]
+ if(!v||s.cup.date!==day())return open('arena')
+ if(confirm('แสดงสายพันธุ์และคะแนนสูงสุดของวันนี้บนกระดานออนไลน์?'))return serviceFair('score',{game,score:v.score,b:v.b,date:day()})
+ return
+ }
+ if(a==='ffMarket'||a==='ffRefresh'){
+ picked='';offerIndex=-1;offers=[];marketMsg='ต้องเข้าชมรมออนไลน์และเปิด Cloud Save ก่อนแลก';open('market')
+ if(hosted&&link)return serviceFair('market',{account:link.account})
+ return
+ }
+ if(a==='ffReset'){picked='';offerIndex=-1;return render()}
+ if(a==='ffNew'){picked='new';return render()}
+ if(a.startsWith('ffPick')){picked=inventory(s)[+a.slice(6)].id;return render()}
+ if(a.startsWith('ffOffer')){offerIndex=+a.slice(7);return render()}
+ if(a.startsWith('ffCancel'))return serviceFair('cancelOffer',{token:offers[+a.slice(8)].token})
+ const warn='สัตว์จะย้ายเจ้าของถาวร เก็บสายพันธุ์ เพศ นิสัย DNA และ XP แต่ชื่อ ความทรงจำ ความสัมพันธ์ และประวัติงานจะเริ่มใหม่'
+ if(a.startsWith('ffPost')){
+ const k=a.slice(6),want=goods.includes(k)?k:Number(k),item=inventory(s).find(v=>v.id===picked)
+ if(confirm('เปิดให้ผู้เล่นอื่นแลก '+listing(item)+' กับ '+labelOf(want)+' ได้ทันทีโดยไม่ถามซ้ำ? '+(typeof want==='number'?warn:'')))return serviceFair('offer',{asset:picked,want})
+ }
+ if(a.startsWith('ffTake')){
+ const e=inventory(s)[+a.slice(6)],o=offers[offerIndex]
+ if(confirm('ยืนยันให้ '+listing(e)+' เพื่อรับ '+labelOf(o.kind)+'? '+(typeof o.kind==='number'?warn:'')))return serviceFair('exchange',{asset:e.id,token:o.token})
+ }
+}
+
 function render(){
  tick();document.body?.classList.toggle('saver',!!s.saver);main.classList.toggle('quiet',!!s.quiet)
  const home=s.phase==='home',show=['naming','greeting','letter','home'].includes(s.phase)&&!['game','choose','boxes','reveal'].includes(page)
@@ -668,7 +790,7 @@ function render(){
  }
  if(phase==='boxes')html+=panel('เลือกกล่องของคุณ',stack('<div class="pickrow">'+[0,1,2].map(i=>boxBtn(i)).join('')+'</div><div class="pickrow">'+[3,4].map(i=>boxBtn(i)).join('')+'</div>','ทุกกล่องมีโอกาสเท่ากัน',big('roll',home?'ใช้ 1 ตั๋ว · มี '+s.tickets:'รับเพื่อนฟรี','paw'),home?'<small>ได้พันธุ์ซ้ำรับ 20 เหรียญ · ครบ 9 ครั้งที่ซ้ำ ครั้งถัดไปได้พันธุ์ใหม่หากยังมี</small>':''))
  if(phase==='reveal')html+=title('<h2>เคาะอีก '+(3-s.knock)+' ครั้ง</h2>'+hint('ได้ยินเสียงตอบไหม'))+'<button class="box" aria-label="เคาะ" data-a="knock">'+gift(colors[s.box])+'</button>'+bottom(btn('skip','เปิดทันที'))
- if(phase==='naming')html+=title('<h2>'+(p.origin?.rare?'★ ออโรราพิเศษ':p.origin?'ยินดีต้อนรับลูกน้อย':'เจอกันแล้วนะ!')+'</h2><div class="profile">'+thai[p.b]+' · '+gender(p)+' · '+p.trait+'</div>')+sheet(stack(row('<input style="flex:3;min-width:0" id="petname" aria-label="ชื่อน้อง" maxlength="28" value="'+safe(p.name)+'">',btn('dice','สุ่มชื่อ')),row(...sex.map((label,i)=>btn('sex'+i,label,'',i===(p.sex||0)?'edit on':'edit'))),big('name',home?'ยืนยัน':'ตั้งชื่อนี้','heart')))
+ if(phase==='naming')html+=title('<h2>'+(p.edition!=null?'★ '+events[p.edition][1]:p.origin?.rare?'★ ออโรราพิเศษ':p.origin?'ยินดีต้อนรับลูกน้อย':'เจอกันแล้วนะ!')+'</h2><div class="profile">'+thai[p.b]+' · '+gender(p)+' · '+p.trait+'</div>')+sheet(stack(row('<input style="flex:3;min-width:0" id="petname" aria-label="ชื่อน้อง" maxlength="28" value="'+safe(p.name)+'">',btn('dice','สุ่มชื่อ')),row(...sex.map((label,i)=>btn('sex'+i,label,'',i===(p.sex||0)?'edit on':'edit'))),big('name',home?'ยืนยัน':'ตั้งชื่อนี้','heart')))
  if(phase==='greeting')html+=title('<h2>ลองลูบหัว '+safe(p.name)+'</h2>'+hint('น้องมีจดหมายมาฝาก'))+bottom(big('hello','ทักทาย','paw'))
  if(phase==='letter'||phase==='mail')html+=panel('จดหมายถึงคุณ',stack(greet(),phase==='letter'?'รับผ้าพันคอปีใหม่แล้ว':'',big('back','กลับบ้าน','home')),false)
  if(home&&!['choose','boxes','mail'].includes(page)){
@@ -700,13 +822,14 @@ function render(){
  if(indoor)html=city?townView(townMap):roomView(visitor)
  if(page==='book')html+=panel('สมุดเพื่อน '+new Set(s.pets.map(a=>a.b)).size+'/48',stack(btn('nestMenu',s.nest?(now()>=s.nest.ready?'รับสมาชิกใหม่':'บ้านอนุบาล'):'จับคู่และสายตระกูล','heart','on'),btn('jobs',jobLabel(),'coin'),row(btn('genome','DNA','paw'),btn('studio','บ้าน 3D','home')),row(btn('netInfo',invited?'รับคำชวน':'ออนไลน์','heart','on'),btn('life','บันทึก','book')),btn('club','แลกการ์ดโมจิ','heart'),btn('album','ดูทั้ง 48 สายพันธุ์','book','on'),row(btn('rename','ชื่อและเพศ'),btn('age',lv<20?'ดูวัยโต':p.small?'กลับวัยโต':'กลับวัยเด็ก')),grid(s.pets.map((a,i)=>btn('switch'+i,'<img src="'+asset(a)+'.png"><span style="max-width:90%;overflow-wrap:anywhere">'+safe(a.name)+'</span><small>'+thai[a.b]+' · Lv.'+level(a)+'<br>'+new Date(a.date).toLocaleDateString('th-TH')+'</small>','',i===s.index?'tile on':'tile')).join('')),btn('dress','แต่งตัว','hat')))
  if(page==='age')html+=panel('เติบโตเมื่อ Lv.20','<div class="row">'+['Baby','Adult'].map((x,i)=>'<div><img style="width:100%" src="'+breeds[p.b]+'-'+x+'.png">'+['วัยเด็ก','โตเต็มวัย'][i]+'</div>').join('')+'</div><p>อีก '+(760-p.xp)+' XP ถึงวัยโต</p>'+btn('care','ไปดูแล','heart'))
- if(page==='play'){let d=s.daily;html+=panel('สนามเล่น',stack(btn('mini0','รับโมจิ · 30 วิ','basket'),btn('mini1','จับคู่เพื่อน · 45 วิ','play'),'<small>สถิติรับโมจิ '+s.best[0]+' · จับคู่ '+s.best[1]+'</small><div class="paper">ภารกิจวันนี้<p class="sm">ดูแล 2 แบบ '+Math.min(2,d.care.length)+'/2 · 30 เหรียญ<br>เล่นจบ 1 รอบ '+(d.m?1:0)+'/1 · 20 เหรียญ</p>'+(d.t?'รับตั๋วแล้ววันนี้':'ครบทั้งคู่รับ 1 ตั๋ว')+'</div>',btn('care','ดูแลน้อง','paw')))}
+ if(page==='play'){let d=s.daily;html+=panel('สนามเล่น',stack(btn('ffFair','เทศกาล · รับน้องลิมิเต็ด','gift','on'),row(btn('ffMarket','ตลาด','coin'),btn('ffArena','แข่งขัน','play')),btn('mini0','รับโมจิ · 30 วิ','basket'),btn('mini1','จับคู่เพื่อน · 45 วิ','play'),'<small>สถิติรับโมจิ '+s.best[0]+' · จับคู่ '+s.best[1]+'</small><div class="paper">ภารกิจวันนี้<p class="sm">ดูแล 2 แบบ '+Math.min(2,d.care.length)+'/2 · 30 เหรียญ<br>เล่นจบ 1 รอบ '+(d.m?1:0)+'/1 · 20 เหรียญ</p>'+(d.t?'รับตั๋วแล้ววันนี้':'ครบทั้งคู่รับ 1 ตั๋ว')+'</div>',btn('care','ดูแลน้อง','paw')))}
  }
  if(page==='signin')html=authPanel()
  if(page==='vault')html=vault()
  if(page==='mobile')html=mobilePanel()
  if(page==='opts')html+=panel('ตั้งค่า',stack(btn('mobile','เว็บและอุปกรณ์','paw'),btn('vault',newRelease?'อัปเดต '+newRelease:'เซฟและการอัปเดต · '+release,'book','on'),btn('sound',s.mute?'เปิดเสียง':'ปิดเสียง',s.mute?'mute':'sound'),sliders(),p?btn('listen','ลองเสียงน้อง','paw'):'',btn('quiet',s.quiet?'เปิดการเคลื่อนไหว':'ลดการเคลื่อนไหว'),btn('export','สำรองเซฟ'),btn('import','นำเข้าเซฟ')+'<input hidden type="file" accept=".json" id="file">','<small>'+(temp?'กำลังเล่นแบบชั่วคราว':link?'เปิดซิงก์อัตโนมัติ':'เซฟในเครื่อง')+'<br>สำรองข้อมูลก่อนเปลี่ยนเครื่องหรือล้างข้อมูล</small>'))
  if(edit&&$('#catalogue'))scrollX=$('#catalogue').scrollLeft||0
+ if(['fair','arena','sprint','cute','cupResult','ranks','market'].includes(page))html=fairPanel()
  ui.innerHTML=localImages(html);shiftClock();bindPad()
  if(edit&&$('#catalogue'))$('#catalogue').scrollLeft=scrollX
  refresh(guestRoom&&preview?{...s,room:guestRoom.room}:s,home&&!['choose','boxes','mail'].includes(page))
@@ -721,6 +844,7 @@ function care(i){
  reward(i)
 }
 function reward(i){
+ stamp(s,day(),1)
  remember(p,i)
  visit(i===3||i===1?'':action[i],i===3||i===1?0:7000)
  let g=dna(p),extra=bonus(p,i,meal),was=level(p),v=[10,5,15,10,20][i]+extra,j=i===4?1:i
@@ -739,8 +863,9 @@ async function photo(){
  let view=$('#stage');if($('#fallback').hidden){let h=1080*view.height/view.width;g.drawImage(view,0,1030-h*.69,1080,h)}else g.drawImage($('#fallback'),20,70,1040,1040)
  g.fillStyle='#3d1a29ee';g.fillRect(0,1060,1080,290);g.textAlign='center';g.fillStyle='#fff1c5';g.font='700 66px m';g.fillText('MOCHI PAWS',540,120);g.fillText(p.name,540,1150,1000);g.font='700 40px m';g.fillText(thai[p.b]+' · '+p.trait+' · Lv.'+level(p)+' · '+new Date(p.date).toLocaleDateString('th-TH'),540,1220);g.fillText('Happy New Year 2027',540,1300);download(c.toDataURL(),'MochiCard.png')
 }
-const valid=t=>t?.ver===1&&validTown(t.town)&&validFamily(t)&&(t.house==null||validHome(t.house))&&(t.cards==null||(Array.isArray(t.cards)&&t.cards.length<=48&&t.cards.every(decode)))&&[t.voice,t.fx].every(x=>x==null||Number.isFinite(x)&&x>=0&&x<=100)&&(t.room==null||Number.isInteger(t.room)&&t.room>=-1&&t.room<8)&&['home','naming','welcome','letter','reveal','greeting'].includes(t.phase)&&[t.coins,t.tickets,t.miss,t.rev,t.index].every(x=>Number.isSafeInteger(x)&&x>=0)&&Array.isArray(t.best)&&Array.isArray(t.owned)&&t.daily&&Array.isArray(t.daily.care)&&t.daily.care.every(Number.isInteger)&&Number.isSafeInteger(t.daily.paid)&&t.daily.paid>=0&&t.daily.paid<=40&&t.best.length===2&&t.best.every(x=>Number.isSafeInteger(x)&&x>=0)&&t.owned.every(x=>items.includes(x))&&typeof t.player==='string'&&(t.phase!=='reveal'||Number.isInteger(t.knock)&&t.knock>=0&&t.knock<=2&&Number.isInteger(t.box)&&t.box>=0&&t.box<=4)&&Array.isArray(t.pets)&&validLine(t)&&(t.phase==='welcome'?t.pets.length===0:!!t.pets[t.index])&&t.pets.every(a=>validWork(a)&&okLife(a)&&(a.sex==null||[0,1,2].includes(a.sex))&&Number.isInteger(a.b)&&breeds[a.b]&&Array.isArray(a.items)&&a.items.every(x=>items.includes(x))&&(!a.day||Array.isArray(a.care))&&typeof a.name==='string'&&a.name.length<40&&traits.includes(a.trait)&&Number.isFinite(a.xp)&&a.xp>=0&&Array.isArray(a.stats)&&a.stats.length===4&&a.stats.every(x=>Number.isFinite(x)&&x>=0&&x<=100)&&Number.isFinite(a.tick)&&Number.isFinite(a.date)&&Number.isFinite(a.bond))
+const valid=t=>t?.ver===1&&validTown(t.town)&&validFamily(t)&&(t.house==null||validHome(t.house))&&(t.cards==null||(Array.isArray(t.cards)&&t.cards.length<=48&&t.cards.every(decode)))&&[t.voice,t.fx].every(x=>x==null||Number.isFinite(x)&&x>=0&&x<=100)&&(t.room==null||Number.isInteger(t.room)&&t.room>=-1&&t.room<8)&&['home','naming','welcome','letter','reveal','greeting'].includes(t.phase)&&[t.coins,t.tickets,t.miss,t.rev,t.index].every(x=>Number.isSafeInteger(x)&&x>=0)&&Array.isArray(t.best)&&Array.isArray(t.owned)&&t.daily&&Array.isArray(t.daily.care)&&t.daily.care.every(Number.isInteger)&&Number.isSafeInteger(t.daily.paid)&&t.daily.paid>=0&&t.daily.paid<=40&&t.best.length===2&&t.best.every(x=>Number.isSafeInteger(x)&&x>=0)&&t.owned.every(x=>items.includes(x))&&typeof t.player==='string'&&(t.phase!=='reveal'||Number.isInteger(t.knock)&&t.knock>=0&&t.knock<=2&&Number.isInteger(t.box)&&t.box>=0&&t.box<=4)&&Array.isArray(t.pets)&&eventOK(t)&&validLine(t)&&(t.phase==='welcome'?t.pets.length===0:!!t.pets[t.index])&&t.pets.every(a=>validWork(a)&&okLife(a)&&(a.sex==null||[0,1,2].includes(a.sex))&&Number.isInteger(a.b)&&breeds[a.b]&&Array.isArray(a.items)&&a.items.every(x=>items.includes(x))&&(!a.day||Array.isArray(a.care))&&typeof a.name==='string'&&a.name.length<40&&traits.includes(a.trait)&&Number.isFinite(a.xp)&&a.xp>=0&&Array.isArray(a.stats)&&a.stats.length===4&&a.stats.every(x=>Number.isFinite(x)&&x>=0&&x<=100)&&Number.isFinite(a.tick)&&Number.isFinite(a.date)&&Number.isFinite(a.bond))
 function click(a){
+ if(fairBusy)return note("รอผลรายการสักครู่")
  if(blocked&&!/^(import|export|recover[0-4])$/.test(a))return
  if(['powerMode','pulseMode','remind','remindOff','addMobile'].includes(a))return mobileAction(a)
  if(['roll','hello','do1','buy','knock'].includes(a))vibrate()
@@ -764,6 +889,8 @@ function click(a){
  if(a==='sound'||a==='quiet'){let k=a==='sound'?'mute':a;s[k]=!s[k];if(s.mute)hush();save();return render()}
  if(page==='arrange'||['arrange','orbitL','orbitR'].includes(a))return studioAction(a)
  if(a.startsWith('nest')||a.startsWith('kin'))return nurseryClick(a)
+ if(a.startsWith('ff'))return fairClick(a)
+ if(page==='sprint')sprint=null
  if(a==='jobs'||page==='jobs'&&(a==='back'||a.startsWith('wk')))return jobAction(a)
  if(a==='city'||page==='city'&&(a.startsWith('ct')||a==='back'&&placeId>=0))return cityAction(a)
  if(page==='family'&&a.startsWith('lead')&&mates().includes(s.pets[+a.slice(4)])){lead(+a.slice(4));return open('studio')}
